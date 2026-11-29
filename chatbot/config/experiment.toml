@@ -20,6 +20,8 @@
 #   G85(2026-11-29, 연구 책임자 결정 "변경")부터 [gen3d] on_none_llm_rewrite = true·on_none_mesh_retry = true와 [selection] protocol 0.14.0(문구 다섯 개, draft).
 #   합성 점검에서 G85 경로의 금지 범주 오통과는 0건, 규칙 사전·G82 경로의 돌려 말하기 구멍은 미해결(docs/decisions.md G85 구현과 합성 점검).
 #   이 판 앞뒤 세션은 생성 경로가 다르므로 층으로 나눠 본다. 시험 설정 experiment-g82.toml(선택 문구 0.12)은 G82 3차 평가 재현용으로만 남긴다.
+#   G90(2026-11-29, 연구 책임자 보고)부터 [selection] protocol 0.15.0: 그림을 고른 뒤 물체를 만드는 동안 '고르신 그림으로 물체를 만들고 있어요'
+#   (넘어가기 단추 없음 — 코드가 정함, 설정 값 없음), 만든 뒤·못 만든 뒤 문구(draft). 기록 generation.pickConfirm(고른 그림이 확정까지 갔는지).
 # 기존 설정 파일(default·pilot·v4·v4-gen3d·bridge·mac8gb)과 코드 기본값은 바꾸지 않았다. ◆ = v4.toml과 다른 곳.
 # 헤드셋 쪽 권고값(공간 B + 놓기 도움, 두 조건 연습, 자리 문항 → 멈춤 거리, 평정 중 물체 숨김, UI 묶음 G63, 반복 멈춤 loop,
 #   눈높이 기준 배치 relative, 문구 scaleA)은 이 파일이 아니라 Unity 러너 Setup의 [본 실험 권고 설정 켜기](-experimentPreset true)가 켠다.
@@ -97,7 +99,8 @@ allow_draft_phrases = false
 
 [selection]
 enabled = true
-protocol = "selection_protocol.v0.14.json"  # ◆G85(0.14.0): 0.13.0 + G85 문구 다섯 개(draft). ◆ G83(0.13.0): 0.12.0(G82 근거 인용 줄 llm_shape_basis·[그 말이 아니에요], draft) + 인용의 명사 부분·
+protocol = "selection_protocol.v0.15.json"  # ◆G90(0.15.0): 0.14.0 + 그림을 고른 뒤 문구 세 개(mesh_waiting·mesh_ready·mesh_unavailable, draft).
+                                            #   ◆G85(0.14.0): 0.13.0 + G85 문구 다섯 개(draft). ◆ G83(0.13.0): 0.12.0(G82 근거 인용 줄 llm_shape_basis·[그 말이 아니에요], draft) + 인용의 명사 부분·
                                             #   받침에 맞춘 '이라고/라고'. 0.12.0 = 0.11.0(G79 색상 고리, G73·G75·G77 문구) + G82 문구 두 개
 table = "candidate_values.v4.json"           # ◆ G79(4.0.0): 3.0.0(G72 너비·높이·깊이) + 색 항목을 고리 72칸·채도 단계·무채색 견본으로
 require_spec_phrases = false

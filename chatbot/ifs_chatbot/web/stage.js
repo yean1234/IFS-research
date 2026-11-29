@@ -544,14 +544,21 @@
     pollGenerating();
     // G75: 그림을 그리는 동안(phase image)은 그 문구, 고른 그림으로 물체를 만드는 동안(phase mesh)·G73은 기존 대기 문구
     const imagePhase = !!(v.afterNone && v.afterNone.phase === "image");
+    // G90: 그림을 고른 뒤 그 그림으로 물체를 만드는 동안(phase mesh)은 mesh_waiting('고르신 그림으로 물체를 만들고 있어요')이고
+    // 넘어가기 단추를 두지 않는다 — 누르면 만들던 물체가 버려졌다(서버도 받지 않음, 409). 끝은 시간 한도(on_none_mesh_timeout_s)가 정한다.
+    // 그 문구가 없는 예전 판(0.14 이하)은 none_gen_waiting
+    const meshPhase = !!(v.afterNone && v.afterNone.phase === "mesh");
     // G85: 다시 쓰기를 켰으면 그림 대기 문구는 llm_rewrite_waiting(중립 형태일 수 있어 '말씀하신 모양으로'를 쓰지 않음)
-    const waitKey = imagePhase ? ((v.afterNone && v.afterNone.rewriteOn) ? "llm_rewrite_waiting" : "image_pick_waiting") : "none_gen_waiting";
-    return [intro(phrase(waitKey)),
-            el("div", { class: "gen-wait", role: "status", "aria-live": "polite" }, el("span", { class: "gen-spinner", "aria-hidden": "true" })),
-            el("div", { class: "buttons stage-actions" },
-              el("button", { type: "button", class: "pick none-gen-skip", "data-fkey": "none-gen-skip",
-                             onclick: (e) => call("POST", `/api/sessions/${S.sid}/selection/none-gen/skip`, undefined, e.currentTarget) },
-                phrase("none_gen_skip_button")))];
+    const waitKey = imagePhase ? ((v.afterNone && v.afterNone.rewriteOn) ? "llm_rewrite_waiting" : "image_pick_waiting")
+      : (meshPhase && phrase("mesh_waiting")) ? "mesh_waiting" : "none_gen_waiting";
+    const parts = [intro(phrase(waitKey)),
+                   el("div", { class: "gen-wait", role: "status", "aria-live": "polite" }, el("span", { class: "gen-spinner", "aria-hidden": "true" }))];
+    if (!meshPhase && !(v.afterNone && v.afterNone.skipAllowed === false))
+      parts.push(el("div", { class: "buttons stage-actions" },
+        el("button", { type: "button", class: "pick none-gen-skip", "data-fkey": "none-gen-skip",
+                       onclick: (e) => call("POST", `/api/sessions/${S.sid}/selection/none-gen/skip`, undefined, e.currentTarget) },
+          phrase("none_gen_skip_button"))));
+    return parts;
   }
 
   // G75: 3D 모델이 참고할 그림 고르기. 관문을 통과한 그림만 서버가 준 순서(seed 순서)로 나란히, 그림마다 [고르기].
@@ -615,7 +622,9 @@
   function drawSelecting(v) {
     // G73: [맞는 게 없어요] 뒤 만든 물체를 더했으면 안내 글을 바꾸고 그 칸(맨 앞)을 테두리로 구별한다
     const ready = !!(v.afterNone && v.afterNone.status === "ok" && v.candidates.some((c) => c.afterNone));
-    const parts = [intro(phrase("figure_intro")), el("p", { class: "msg bot" }, phrase(ready ? "none_gen_ready" : "candidates_intro"))];
+    // G90: 고른 그림으로 만든 물체면 mesh_ready('고르신 그림으로 만든 물체를 맨 앞에 더했어요', 예전 판에는 없어 none_gen_ready)
+    const readyKey = v.afterNone && v.afterNone.imagePicked && phrase("mesh_ready") ? "mesh_ready" : "none_gen_ready";
+    const parts = [intro(phrase("figure_intro")), el("p", { class: "msg bot" }, phrase(ready ? readyKey : "candidates_intro"))];
     const grid = el("ul", { class: `cand-grid n${v.candidates.length}` });
     v.candidates.forEach((c, i) => {
       // G62: [gen3d] default_form_source = generated(또는 auto가 사물 낱말로 판정, G62-i)면 기본 후보(c.default)가 맨 앞에 오고 테두리로 미리 선택해 보인다.
@@ -949,11 +958,15 @@
     }
     // G73: 만들지 못함·실패·시간 초과 뒤 none 경로로 왔으면 짧은 안내 한 줄(사유는 연구자 보기). 참여자가 기다리지 않고 넘어갔으면 없음
     // G83-a: 그림 고르기 화면에서 [그 말이 아니에요]를 눌러 왔을 때도 같은 줄(selection_protocol 0.12부터 그 단추 주석이 정한 대로)
+    // G90: 그림을 고른 뒤 그 그림으로 만들지 못했으면(메시 관문·실패·시간 초과·만든 물체가 미리보기에 그려지지 않음) mesh_unavailable
+    // ('고르신 그림으로는 물체를 만들지 못했어요', 예전 판에는 없어 none_gen_unavailable). 미리보기 탈락도 안내한다(전에는 말없이 조절로 감)
     const an = v.afterNone;
-    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true)
-      ? [el("p", { class: "msg bot none-gen-note" }, phrase("none_gen_unavailable")),
+    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true || an.previewDropped === true)
+      ? [el("p", { class: "msg bot none-gen-note" },
+            an.imagePicked && an.basisRejected !== true && phrase("mesh_unavailable") ? phrase("mesh_unavailable") : phrase("none_gen_unavailable")),
          el("p", { class: "warning researcher-only" },
-            `생성 ${an.status}: ${an.basisRejected === true ? "basis_rejected" : (an.blockReason || an.error || "")}`)] : [];
+            `생성 ${an.status}: ${an.basisRejected === true ? "basis_rejected" : an.previewDropped === true ? "preview_dropped"
+              : (an.blockReason || an.error || "")}`)] : [];
     return [intro(phrase("figure_intro")), ...genNote, el("p", { class: "msg bot" }, phrase("adjust_intro")),
             el("div", { class: "adjust" },
               el("div", { class: "adjust-preview" }, Preview.node("current", v.current && v.current.summary, v.current && v.current.overrides,

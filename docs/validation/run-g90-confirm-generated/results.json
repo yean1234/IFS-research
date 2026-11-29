@@ -1,0 +1,412 @@
+{
+ "run": {
+  "base": "http://127.0.0.1:8012",
+  "tag": "1",
+  "startedAt": "2026-11-29T14:21:23",
+  "endedAt": "2026-11-29T14:23:58"
+ },
+ "cases": {
+  "C1": {
+   "id": "C1",
+   "text": "엉킨 실타래 같아요. 가슴 앞에 있어요.",
+   "sessionId": "SYN-G90-C1-1",
+   "screens": {
+    "candidates": {
+     "stage": "selecting",
+     "msgs": [
+      "면담에서 말씀하신 것을 바탕으로, 떠올리신 그것을 대신할 물체를 만들었어요.",
+      "아래 물체 가운데 떠올리신 그것과 가장 가까운 것을 하나 골라 주세요. 맞는 게 없으면 [맞는 게 없어요]를 눌러 주세요."
+     ]
+    },
+    "imageWait": {
+     "msgs": [
+      "그림을 그리고 있어요. 잠시만 기다려 주세요."
+     ],
+     "buttons": [
+      {
+       "fkey": "none-gen-skip",
+       "text": "기다리지 않고 넘어갈게요"
+      }
+     ]
+    },
+    "meshWait": {
+     "msgs": [
+      "고르신 그림으로 물체를 만들고 있어요. 시간이 조금 걸리니 잠시만 기다려 주세요."
+     ],
+     "buttons": [],
+     "afterNone": {
+      "status": "running",
+      "blockReason": null,
+      "error": null,
+      "candidateId": null,
+      "noneAt": "2026-11-29T14:21:32+09:00",
+      "startedAt": "2026-11-29T14:22:48+09:00",
+      "endedAt": null,
+      "seconds": null,
+      "participantSkippedWait": false,
+      "attempt": 0,
+      "seed": 0,
+      "basisRejected": null,
+      "timeoutS": 180,
+      "phase": "mesh",
+      "round": 0,
+      "rounds": 2,
+      "imagePickStatus": "picked",
+      "imagePicked": true,
+      "previewDropped": false,
+      "skipAllowed": false,
+      "rewriteOn": true
+     }
+    },
+    "meshReady": {
+     "msgs": [
+      "면담에서 말씀하신 것을 바탕으로, 떠올리신 그것을 대신할 물체를 만들었어요.",
+      "고르신 그림으로 만든 물체를 맨 앞에 더했어요. 가장 가까운 것을 하나 골라 주세요. 맞는 게 없으면 [맞는 게 없어요]를 눌러 주세요."
+     ]
+    },
+    "adjusting": {
+     "msgs": [
+      "면담에서 말씀하신 것을 바탕으로, 떠올리신 그것을 대신할 물체를 만들었어요.",
+      "아래 항목으로 물체를 고칠 수 있어요. 떠올리신 그것에 맞게 고친 뒤 [다 고쳤어요]를 눌러 주세요. 고칠 게 없으면 그대로 눌러도 돼요."
+     ],
+     "currentAsset": {
+      "assetId": "4ca01c32d7c0895c",
+      "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
+      "glbUrl": "/api/sessions/SYN-G90-C1-1/candidates/g-a3786fee1ae9/asset.glb"
+     },
+     "formAsset": {
+      "candidateId": "g-a3786fee1ae9",
+      "assetId": "4ca01c32d7c0895c",
+      "glb": "form-asset-6a5e6250f399ecd0.glb",
+      "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
+      "sidecarSha256": "6d48eddb5af59a6f11575a8423f122a19e1957cf57f44c72876873e53fe22431",
+      "pipeline": "sdxl-triposg",
+      "seed": 0,
+      "models": [
+       {
+        "name": "image",
+        "repo": "stabilityai/stable-diffusion-xl-base-1.0",
+        "revision": "462165984030d82259a11f4367a4eed129e94a7b",
+        "weightsSha256": {
+         "text_encoder/model.safetensors": "5c3d6454dd2d23414b56aa1b5858a72487a656937847b6fea8d0606d7a42cdbc",
+         "text_encoder_2/model.safetensors": "3a6032f63d37ae02bbc74ccd6a27440578cd71701f96532229d0154f55a8d3ff",
+         "unet/diffusion_pytorch_model.safetensors": "357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a",
+         "vae/diffusion_pytorch_model.safetensors": "1598f3d24932bcfe6634e8b618ea1e30ab1d57f5aad13a6d2de446d2199f2341"
+        },
+        "license": "CreativeML Open RAIL++-M"
+       },
+       {
+        "name": "rembg",
+        "repo": "github.com/danielgatis/rembg u2net.onnx",
+        "revision": null,
+        "weightsSha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491",
+        "license": "MIT (rembg) / Apache-2.0 (U^2-Net)"
+       },
+       {
+        "name": "shape",
+        "repo": "VAST-AI/TripoSG",
+        "revision": "2c1c516d22d58db486a058d98d31bb6177344e06",
+        "weightsSha256": {
+         "image_encoder_dinov2/model.safetensors": "399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23",
+         "transformer/diffusion_pytorch_model.safetensors": "9192b5923f7b605b394192809aa2ceb73bf0f4009674d8e3b999b45bb97d4bf2",
+         "vae/diffusion_pytorch_model.safetensors": "a2e667c24927a5a35e5f19fcb4c75890e9399aa966b6db8131d7df733a750c8b"
+        },
+        "codeCommit": "fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c",
+        "license": "MIT"
+       },
+       {
+        "name": "gate",
+        "repo": "openai/clip-vit-large-patch14",
+        "revision": "32bd64288804d66eefd0ccbe215aa642df71cc41",
+        "weightsSha256": {
+         "model.safetensors": "a2bf730a0c7debf160f7a6b50b3aaf3703e7e88ac73de7a314903141db026dcb"
+        },
+        "license": "MIT"
+       }
+      ],
+      "promptText": "a single tangled ball of yarn, one solid object, matte gray clay, plain white background, untextured monochrome gray clay sculpture, single uniform color, soft even studio lighting, centered, entire object in view",
+      "lexiconVersion": "0.3.1",
+      "covariates": {
+       "axisRatios": [
+        0.9739,
+        0.9544,
+        1
+       ],
+       "thinRisk": true,
+       "familiarObjectStated": true,
+       "pluralStated": false
+      },
+      "normalization": {
+       "longestEdge": 1,
+       "pivot": "bottom-center"
+      },
+      "gate": {
+       "personLikeScore": 0.0897,
+       "passed": true,
+       "threshold": 0.5,
+       "views": 6,
+       "labelScores": {
+        "a person": 0.0262,
+        "a human figure": 0.005,
+        "a human face": 0.0105,
+        "a head with eyes and a mouth": 0.037,
+        "an animal": 0.0107,
+        "an animal figurine": 0.0016,
+        "a doll": 0.0111,
+        "an inanimate object": 0.0316,
+        "an abstract shape": 0.0521,
+        "a rock": 0.1049,
+        "a geometric solid": 0.0236,
+        "a household object": 0.0564,
+        "a lump of clay": 0.9159,
+        "a piece of cloth": 0.1058
+       },
+       "matchScore": 0.219,
+       "model": "openai/clip-vit-large-patch14@32bd64288804d66eefd0ccbe215aa642df71cc41",
+       "multiObject": {
+        "components": 1,
+        "significant": 1,
+        "topFractions": [
+         1
+        ],
+        "minFraction": 0.05,
+        "applied": true,
+        "blocked": false
+       }
+      },
+      "sidecar": "form-asset-6a5e6250f399ecd0.json",
+      "origin": "generated_after_none"
+     },
+     "generatedCandidateId": "g-a3786fee1ae9"
+    }
+   },
+   "privacy": {
+    "C1_a_image_wait": [],
+    "C1_b_picking": [],
+    "C1_c_mesh_wait": [],
+    "C1_d_mesh_ready": [],
+    "C1_e_adjusting": []
+   },
+   "shots": {
+    "imageWait": "shots/C1_a_image_wait.png",
+    "picking": "shots/C1_b_picking.png",
+    "meshWait": "shots/C1_c_mesh_wait.png",
+    "meshReady": "shots/C1_d_mesh_ready.png",
+    "adjusting": "shots/C1_e_adjusting.png"
+   },
+   "timings": {
+    "pickToNextS": 67.0,
+    "caseTotalS": 154.7
+   },
+   "interview": {
+    "waitedForModelsS": 0.0,
+    "turns": 6,
+    "beforeConfirm": {
+     "awaiting": "confirm",
+     "state": "confirm"
+    },
+    "state": "done",
+    "awaiting": "none",
+    "selectionAvailable": true,
+    "seconds": 3.5
+   },
+   "skipDuringMesh": {
+    "status": 409,
+    "body": "고르신 그림으로 물체를 만드는 중이라 지금은 넘어갈 수 없습니다(G90). 다 만들거나 시간 한도가 지나면 다음 화면으로 갑니다."
+   },
+   "result": "generated_chosen",
+   "endStage": "premeasure",
+   "console": [],
+   "record": {
+    "formatVersion": "ifs-selection/0.5",
+    "protocolVersion": "0.15.0",
+    "formTypeSource": "generated_chosen",
+    "formAsset": {
+     "candidateId": "g-a3786fee1ae9",
+     "assetId": "4ca01c32d7c0895c",
+     "glb": "form-asset-6a5e6250f399ecd0.glb",
+     "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
+     "sidecarSha256": "6d48eddb5af59a6f11575a8423f122a19e1957cf57f44c72876873e53fe22431",
+     "pipeline": "sdxl-triposg",
+     "seed": 0,
+     "models": [
+      {
+       "name": "image",
+       "repo": "stabilityai/stable-diffusion-xl-base-1.0",
+       "revision": "462165984030d82259a11f4367a4eed129e94a7b",
+       "weightsSha256": {
+        "text_encoder/model.safetensors": "5c3d6454dd2d23414b56aa1b5858a72487a656937847b6fea8d0606d7a42cdbc",
+        "text_encoder_2/model.safetensors": "3a6032f63d37ae02bbc74ccd6a27440578cd71701f96532229d0154f55a8d3ff",
+        "unet/diffusion_pytorch_model.safetensors": "357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a",
+        "vae/diffusion_pytorch_model.safetensors": "1598f3d24932bcfe6634e8b618ea1e30ab1d57f5aad13a6d2de446d2199f2341"
+       },
+       "license": "CreativeML Open RAIL++-M"
+      },
+      {
+       "name": "rembg",
+       "repo": "github.com/danielgatis/rembg u2net.onnx",
+       "revision": null,
+       "weightsSha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491",
+       "license": "MIT (rembg) / Apache-2.0 (U^2-Net)"
+      },
+      {
+       "name": "shape",
+       "repo": "VAST-AI/TripoSG",
+       "revision": "2c1c516d22d58db486a058d98d31bb6177344e06",
+       "weightsSha256": {
+        "image_encoder_dinov2/model.safetensors": "399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23",
+        "transformer/diffusion_pytorch_model.safetensors": "9192b5923f7b605b394192809aa2ceb73bf0f4009674d8e3b999b45bb97d4bf2",
+        "vae/diffusion_pytorch_model.safetensors": "a2e667c24927a5a35e5f19fcb4c75890e9399aa966b6db8131d7df733a750c8b"
+       },
+       "codeCommit": "fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c",
+       "license": "MIT"
+      },
+      {
+       "name": "gate",
+       "repo": "openai/clip-vit-large-patch14",
+       "revision": "32bd64288804d66eefd0ccbe215aa642df71cc41",
+       "weightsSha256": {
+        "model.safetensors": "a2bf730a0c7debf160f7a6b50b3aaf3703e7e88ac73de7a314903141db026dcb"
+       },
+       "license": "MIT"
+      }
+     ],
+     "promptText": "a single tangled ball of yarn, one solid object, matte gray clay, plain white background, untextured monochrome gray clay sculpture, single uniform color, soft even studio lighting, centered, entire object in view",
+     "lexiconVersion": "0.3.1",
+     "covariates": {
+      "axisRatios": [
+       0.9739,
+       0.9544,
+       1.0
+      ],
+      "thinRisk": true,
+      "familiarObjectStated": true,
+      "pluralStated": false
+     },
+     "normalization": {
+      "longestEdge": 1.0,
+      "pivot": "bottom-center"
+     },
+     "gate": {
+      "personLikeScore": 0.0897,
+      "passed": true,
+      "threshold": 0.5,
+      "views": 6,
+      "labelScores": {
+       "a person": 0.0262,
+       "a human figure": 0.005,
+       "a human face": 0.0105,
+       "a head with eyes and a mouth": 0.037,
+       "an animal": 0.0107,
+       "an animal figurine": 0.0016,
+       "a doll": 0.0111,
+       "an inanimate object": 0.0316,
+       "an abstract shape": 0.0521,
+       "a rock": 0.1049,
+       "a geometric solid": 0.0236,
+       "a household object": 0.0564,
+       "a lump of clay": 0.9159,
+       "a piece of cloth": 0.1058
+      },
+      "matchScore": 0.219,
+      "model": "openai/clip-vit-large-patch14@32bd64288804d66eefd0ccbe215aa642df71cc41",
+      "multiObject": {
+       "components": 1,
+       "significant": 1,
+       "topFractions": [
+        1.0
+       ],
+       "minFraction": 0.05,
+       "applied": true,
+       "blocked": false
+      }
+     },
+     "sidecar": "form-asset-6a5e6250f399ecd0.json",
+     "origin": "generated_after_none"
+    },
+    "glbFileMatches": true,
+    "selection": {
+     "selectedCandidateId": "g-a3786fee1ae9",
+     "selectedIndex": 4,
+     "none": false,
+     "skipped": false,
+     "displayPosition": 0,
+     "operationalId": "g-a3786fee1ae9",
+     "operationalIndex": 4,
+     "at": "2026-11-29T14:23:56+09:00",
+     "afterNoneGeneration": "ok",
+     "acceptedDefault": null
+    },
+    "runnerReady": true,
+    "afterNone": {
+     "status": "ok",
+     "chosen": true,
+     "seed": 0,
+     "candidateId": "g-a3786fee1ae9",
+     "participantSkippedWait": false,
+     "promptRoute": "rule"
+    },
+    "imagePick": {
+     "outcome": "picked",
+     "pickedPosition": 0,
+     "pickedSeed": 0,
+     "seconds": 73.14
+    },
+    "meshSeconds": 59.39,
+    "pickConfirm": {
+     "version": "ifs-pick-confirm/0.1.0",
+     "events": [
+      {
+       "kind": "image_picked",
+       "at": "2026-11-29T14:22:48+09:00",
+       "round": 0,
+       "position": 0,
+       "seed": 0,
+       "imageSha256": "d7bedc44796ed18910ec40e4cd55bd08f724c128345db0a6f87b2de698e68628",
+       "afterMeshRetry": false
+      },
+      {
+       "kind": "skip_refused",
+       "at": "2026-11-29T14:22:51+09:00",
+       "phase": "mesh",
+       "round": 0,
+       "position": 0
+      },
+      {
+       "kind": "mesh_result",
+       "at": "2026-11-29T14:23:54+09:00",
+       "round": 0,
+       "position": 0,
+       "seed": 0,
+       "status": "ok",
+       "blockReason": null,
+       "candidateId": "g-a3786fee1ae9",
+       "next": "selecting"
+      },
+      {
+       "kind": "candidate_decision",
+       "at": "2026-11-29T14:23:56+09:00",
+       "round": 0,
+       "generatedCandidateId": "g-a3786fee1ae9",
+       "candidateId": "g-a3786fee1ae9",
+       "decision": "generated_chosen"
+      }
+     ],
+     "final": {
+      "imagePicked": true,
+      "picks": 1,
+      "meshMade": 1,
+      "generatedShown": true,
+      "generatedChosen": true,
+      "formTypeSource": "generated_chosen",
+      "formAssetId": "4ca01c32d7c0895c",
+      "formAssetDropped": null,
+      "skipRefused": 1,
+      "pickedNotConfirmed": false,
+      "reason": null
+     }
+    }
+   }
+  }
+ }
+}

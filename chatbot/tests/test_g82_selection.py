@@ -74,7 +74,7 @@ def test_protocol_012_adds_two_draft_phrases_only():
 def test_configs_experiment_on_and_eval_config_kept():
     # G83: 실험 설정에서 켬(문구 0.13). experiment-g82.toml은 3차 평가 재현용(문구 0.12)으로 남김 — 그 밖은 같다
     e, t = load_config("experiment"), load_config("experiment-g82")
-    assert e.gen3d.on_none_llm_shape is True and e.selection.protocol == "selection_protocol.v0.14.json"   # G85: 0.14(0.13 + G85 문구)
+    assert e.gen3d.on_none_llm_shape is True and e.selection.protocol == "selection_protocol.v0.15.json"   # G90: 0.15(G85: 0.14 = 0.13 + G85 문구)
     assert e.gen3d.on_none and e.gen3d.on_none_image_pick and e.mapping.mode == "v2" and e.mapping.llm_fill
     assert t.gen3d.on_none_llm_shape is True and t.selection.protocol == "selection_protocol.v0.12.json"
     from dataclasses import replace

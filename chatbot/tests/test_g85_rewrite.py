@@ -273,7 +273,7 @@ def test_configs_g85_only_in_test_config():
     e, t = load_config("experiment"), load_config("experiment-g85")
     # 실험 설정은 메인 세션이 켤 때 함께 0.14 문구로 바꾼다(켰으면 문구도 0.14 — 꺼져 있으면 0.13 그대로)
     if e.gen3d.on_none_llm_rewrite:
-        assert e.selection.protocol == "selection_protocol.v0.14.json" and e.gen3d.on_none_llm_shape
+        assert e.selection.protocol == "selection_protocol.v0.15.json" and e.gen3d.on_none_llm_shape   # G90: 0.15 = 0.14 + 문구 세 개
     assert t.gen3d.on_none_llm_rewrite is True and t.gen3d.on_none_mesh_retry is True
     assert t.selection.protocol == "selection_protocol.v0.14.json"
     assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=True, on_none_mesh_retry=True, on_none_llm_rewrite_timeout_s=25.0)
