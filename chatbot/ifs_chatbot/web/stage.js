@@ -452,13 +452,8 @@
   function banners() {
     const out = [];
     const v = S.view;
-    if (v.draftCount) {
-      // X35: 초안 문구 안내 띠(기본은 두 보기 모두). 글은 그대로, 모양만 차분한 띠로.
-      // [selection] participant_draft_banner = false면 연구자 보기에서만(G59). 기록의 draftCount·draftKeys는 그대로
-      const solo = S.cfg && S.cfg.participantDraftBanner === false;
-      out.push(el("p", { class: `notice draft-banner${solo ? " researcher-only" : ""}` },
-        `초안 문구 사용 중 — 이 화면의 문구 ${v.draftCount}개가 status draft(IRB·연구팀 검토 전)입니다.`));
-    }
+    // G87(2026-11-29, 연구 책임자 결정): status draft 안내 띠를 화면에서 뺐다(두 보기 모두).
+    // draft 여부는 서버 시작 로그·/api/health·연구자 패널의 런타임 경고와 기록의 draftCount·draftKeys에 그대로 남는다.
     const p = v.preview || {};
     if (p.requested && p.requested !== "none" && p.mode !== p.requested) {
       // 대체 사유는 기술 정보라 연구자 보기에서만(연구자 패널 "미리보기 대체 이유"에도 있음)
