@@ -280,7 +280,8 @@ def test_participant_draft_banner_setting_default_on(tmp_path):
     assert cfg["participantDraftBanner"] is False and cfg["protocol"]["draftCount"] > 0     # 기록·연구자 정보는 그대로
     stage = (WEB / "stage.js").read_text(encoding="utf-8")
     banner = stage[stage.index("function banners()"):stage.index("// 단계가 바뀌면")]
-    assert "participantDraftBanner === false" in banner and "researcher-only" in banner
+    # G87: 물체 고르기 화면의 초안 안내 띠는 두 보기 모두에서 뺐다(설정 값과 기록은 그대로)
+    assert "draft-banner" not in banner and "초안 문구" not in banner
 
 
 def test_hidden_banner_keeps_records(tmp_path):

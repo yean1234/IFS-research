@@ -727,7 +727,8 @@ def test_draft_shown_in_logs_and_screen(rt4):
     assert ev["payload"]["draftCount"] == n and ev["payload"]["draftKeys"]
     assert f.view()["draftCount"] == n
     web = (REPO_ROOT / "chatbot" / "ifs_chatbot" / "web" / "stage.js").read_text(encoding="utf-8")
-    assert "초안 문구 사용 중" in web and "draftCount" in web
+    # G87: 화면의 초안 안내 띠는 뺐다. 초안 여부는 경고·기록(위 단언)으로만 남는다
+    assert "초안 문구 사용 중" not in web
 
 
 def test_require_spec_phrases_refuses_start(tmp_path):

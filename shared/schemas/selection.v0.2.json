@@ -962,6 +962,17 @@
               "at": {
                 "$ref": "#/$defs/isoTime"
               },
+              "holdId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "maxLength": 32,
+                "description": "G88(선택): 단계 단추를 한 번 누르는 동안 나온 걸음 묶음 id(길게 누르면 같은 id로 여러 걸음). 화면이 단계 단추로 보낸 걸음에만"
+              },
+              "holdStep": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "G88(선택): 그 묶음 안의 차례. 0 = 누른 순간의 걸음, 1… = 길게 눌러 반복된 걸음. holdId가 있을 때만"
+              },
               "formSlots": {
                 "type": "object",
                 "additionalProperties": false,
@@ -1026,6 +1037,11 @@
               "last": {
                 "$ref": "#/$defs/itemValue"
               },
+              "repeatSteps": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "G88(선택): count 가운데 길게 눌러 반복된 걸음 수(holdStep ≥ 1). 없으면 0. 누른 횟수 = count − repeatSteps"
+              },
               "firstAt": {
                 "$ref": "#/$defs/isoTime"
               },
@@ -1034,6 +1050,31 @@
               }
             }
           }
+        },
+        "inputMode": {
+          "enum": [
+            "press_repeat"
+          ],
+          "description": "G88(선택): 이 세션의 조절 화면은 단계 단추를 누르는 순간 바뀌고 길게 누르면 반복했다(holdTiming 간격). 반복이 없어도 붙는다. 옛 세션에는 없다"
+        },
+        "holdTiming": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "delayMs",
+            "intervalMs"
+          ],
+          "properties": {
+            "delayMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "intervalMs": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "description": "G88(선택): 길게 누를 때 첫 반복까지(delayMs)와 그 뒤 걸음 간격(intervalMs), ms"
         },
         "finishedAt": {
           "oneOf": [

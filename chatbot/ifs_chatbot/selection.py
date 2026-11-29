@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from pathlib import Path
 
 from .candidates import (PROPORTION_KEYS, SLOTS, base_drawn, candidates_bytes, effective_params, form_blocks, form_said_unrendered, generate,
@@ -73,6 +74,12 @@ SHAPE_BASIS_PHRASE_KEYS = ("llm_shape_basis", "llm_shape_basis_wrong_button")
 REWRITE_RECORD_VERSION = "ifs-llm-rewrite-session/0.1.0"
 MESH_RETRY_VERSION = "ifs-mesh-retry/0.1.0"
 MESH_GATE_REASONS = ("person_like", "gate_failed")     # 메시 관문 차단(사이드카 blockReason). 이때만 남은 그림으로 돌아간다
+# (G90, [gen3d] on_none_image_pick을 켰을 때만 — 끄면 키 없음) 0.4·0.5에 선택 필드만 더함: generation.pickConfirm(그림을 고른 뒤
+# 무엇이 일어났는지 — 고름·메시 결과·그 뒤 누른 단추·후보 화면의 결정·미리보기 탈락을 차례로 events에, [다 고쳤어요] 때 final에 최종
+# 형태 출처와 pickedNotConfirmed(그림을 골랐는데 확정 물체가 생성물이 아님)·reason). 러너는 generation을 읽지 않는다(무시).
+# 그림을 고른 뒤 물체를 만드는 동안(phase mesh)의 [기다리지 않고 넘어갈게요]는 받되(연구 책임자 결정) 대기 문구가 그 결과를 미리 알리고
+# 사건 skip(phase mesh)·reason skipped_mesh로 가려낸다. [다 고쳤어요] 전에는 저장마다 중간 final(complete false).
+PICK_CONFIRM_VERSION = "ifs-pick-confirm/0.1.0"
 GENERATED_CHOSEN = "generated_chosen"
 PREMEASURE_VERSION = "ifs-premeasure/0.1"
 ITEMS = ("color", "form", "brightness", "opacity", "size", "texture", "motion")   # G31: 색이 맨 앞(표 adjustItems.order와 같음)
@@ -124,6 +131,12 @@ class SelectionError(Exception):
 
 class SelectionInvalid(SelectionError):
     """값·항목이 표에 없음(API 422)."""
+
+
+class SelectionSuperseded(SelectionError):
+    """CP23-2: 나중에 연 화면(client)이 조절을 이어받아 이 화면의 조절 요청을 받지 않음(API 409, detail.code adjust_superseded).
+    화면은 이 경우 알림 없이 서버 상태를 다시 읽기만 한다. 글은 서버 기록·연구자용이다."""
+    code = "adjust_superseded"
 
 
 # ── 고정 문구 ───────────────────────────────────────────────────────────────
@@ -243,6 +256,8 @@ def ui_config(protocol: SelectionProtocol, table: dict, preview_info: dict, enab
             entry["ring"] = {"hueSteps": it["hueSteps"], "saturationSteps": list(it["saturationSteps"])}
         else:
             entry["values"] = list(it["values"])
+            if it["kind"] == "step":
+                entry["key"] = it["key"]     # G88: 화면이 미리보기를 먼저 바꿀 덮어쓰기 키(서버 _validate와 같은 {key: 단계 값})
         adjust.append(entry)
     pm = protocol.data["premeasure"]
     return {
@@ -289,6 +304,9 @@ class SelectionFlow:
         self.cands: dict | None = None
         self.data: dict | None = None
         self.current: dict = {}          # 지금 미리보기에 얹는 덮어쓰기(평평한 객체)
+        self._adjust_seq: dict[str, int] = {}   # G88: 화면(client)별 마지막으로 받은 조절 순번(기록하지 않음)
+        self._adjust_client: str | None = None  # CP23-2: 지금 조절을 받는 화면(마지막으로 받아들인 client)
+        self._retired_clients: set[str] = set()  # 그 앞의 화면들(요청을 거부)
         self.premeasure: dict | None = None
         self._preview_alerted = False
         # 이 세션이 지금 쓰는 미리보기 방식(서버 기본에서 시작해 브라우저·플레이어 실패 때 webgl → image → none으로 내려감)
@@ -321,6 +339,9 @@ class SelectionFlow:
         # G85: 메시 관문에 막히면 남은 그림으로 세션에 한 번만 돌아감([gen3d] on_none_mesh_retry)
         self.mesh_retry_on = bool(getattr(rt.cfg.gen3d, "on_none_mesh_retry", False))
         self._mesh_retry_used = False
+        # G90: 고른 생성 후보의 GLB를 선택 전에 세션 폴더로 복사해 본 결과(cid → (glb, sidecar, 오류)), 메시 대기를 시작한 때(monotonic)
+        self._copied: dict = {}
+        self._mesh_wait_t0: float | None = None
 
     def _llm_flag(self) -> str | None:
         """(G77, CP15-2) 세션에 위기·확인 판정이 있으면 그 사유. 판정 뒤에는 LLM 값을 새 후보·그림 프롬프트에 넣지 않는다."""
@@ -679,6 +700,9 @@ class SelectionFlow:
         if self.data is None:
             return
         self._runner_status()
+        pc = (self.data.get("generation") or {}).get("pickConfirm")
+        if pc is not None and not (pc.get("final") or {}).get("complete"):
+            self._pc_final(complete=False)              # (CP24-3) 저장할 때마다 그 시점의 중간 final
         if not self.persist:
             return
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -808,18 +832,39 @@ class SelectionFlow:
         """후보 id 하나 또는 "none"(맞는 것이 없다, G23: 기준 후보 0번으로 진행)."""
         with self.lock:
             self._require("selecting")
+            if choice != NONE_CHOICE and self._cand(choice) is None:
+                raise SelectionInvalid(f"보여 준 후보가 아닙니다: {choice}")
+            an = self._after_none()
+            if an is not None and an.get("imagePick") is not None and self._cand(an.get("candidateId") or "") is not None:
+                # (G90) 고른 그림으로 만든 물체가 후보 화면에 있을 때의 결정
+                gid = an["candidateId"]
+                self._pc_note("candidate_decision", round=an["imagePick"]["round"], generatedCandidateId=gid,
+                              candidateId=None if choice == NONE_CHOICE else choice,
+                              decision="none" if choice == NONE_CHOICE else "generated_chosen" if choice == gid
+                              else "other_chosen")
             if choice == NONE_CHOICE and self._may_generate_after_none():
                 # G73: 처음 [맞는 게 없어요] → 확정 텍스트로 형태를 하나 만들어 새 후보로(못 만들면 사유를 남기고 아래 none 경로).
                 # 만든 후보도 맞지 않다고 하면 같은 프롬프트·seed + n으로 on_none_max_regenerations번까지 더
                 return self._start_none_generation()
-            if choice != NONE_CHOICE and self._cand(choice) is None:
-                raise SelectionInvalid(f"보여 준 후보가 아닙니다: {choice}")
             self._apply_choice(choice)
             return self.view()
 
     def _apply_choice(self, choice: str, at: str | None = None) -> None:
         """선택을 적고 조절 단계로 들어간다. none(G23)이면 0번 후보로 진행. lock 안에서 부른다."""
         order = self.cands["displayOrder"]
+        copy_failed = None
+        c0 = self._cand(choice) if choice != NONE_CHOICE else None
+        if (c0 is not None and self.gen3d and self.persist and "asset" in c0 and c0["id"] in self._asset_paths
+                and any(g["candidateId"] == c0["id"] for g in self.data["generation"]["offered"])):
+            # (G90, CP24-2) 생성 후보는 세션 폴더로 복사·sha256 확인이 된 때만 생성물로 확정한다. 안 되면 조용히 넘어가지 않고
+            # 기존 none 경로(0번 후보로 조절) + 조절 화면 안내(mesh_unavailable), 기록에 사유
+            res = self._copy_form_asset(c0["id"], c0["asset"])
+            if res[0] is None:
+                copy_failed = {"candidateId": c0["id"], "assetId": c0["asset"]["assetId"], "reason": res[2] or "copy_failed",
+                               "at": at or now_iso()}
+                choice = NONE_CHOICE
+            else:
+                self._copied[c0["id"]] = res
         if choice == NONE_CHOICE:
             op = self.cands["candidates"][0]
             sel = {"selectedCandidateId": None, "selectedIndex": None, "none": True, "skipped": False,
@@ -834,12 +879,21 @@ class SelectionFlow:
         if an is not None:
             # G73: 이 선택 전에 [맞는 게 없어요]를 눌러 생성 경로를 거쳤음(생성 결과 status). 처음 none 시각은 generation.afterNone.noneAt
             sel["afterNoneGeneration"] = an["status"]
+        if copy_failed is not None:
+            # (G90) 참여자는 만든 물체를 골랐지만 복사가 안 되어 쓰지 못함 — 형태 출처는 생성물이 아니다(none 경로)
+            sel.update(assetCopyFailed=True, attemptedCandidateId=copy_failed["candidateId"])
+            self.data["generation"]["assetCopyFailed"] = copy_failed
+            if an is not None:
+                an["assetCopyFailed"] = copy_failed
+            self._pc_note("asset_copy_failed", candidateId=copy_failed["candidateId"], reason=copy_failed["reason"])
         self.data["selection"] = sel
         self.data["stage"] = "adjusting"
         self.current = dict(op["overrides"])
         self._ring_enter(sel["at"])
         if self.gen3d:
             self._record_generation_choice(op if choice != NONE_CHOICE else None)
+        if copy_failed is not None:
+            self._log_event("selection:form_asset_copy_failed", {k: copy_failed[k] for k in ("candidateId", "assetId", "reason")})
         self._save()
         self._log_event("selection:selected", {k: sel[k] for k in ("selectedCandidateId", "none", "displayPosition",
                                                                   "operationalId", "operationalIndex")})
@@ -941,6 +995,7 @@ class SelectionFlow:
             if self.stage != "generating":
                 # 이미 넘어감(참여자가 기다리지 않음·철회): 기록만 채운다
                 rec["generatorStatus"] = status
+                self._pc_mesh_result(rec, status, res, None)
                 self._save()
                 return
             a = res.get("asset")
@@ -948,7 +1003,10 @@ class SelectionFlow:
                 status, res = ng.BLOCKED, {**res, "blockReason": ng.B_PREVIEW_NONE, "blockDetail": "preview mode none"}
             if status == ng.OK and any((c.get("asset") or {}).get("glbSha256") == a["glbSha256"] for c in self.cands["candidates"]):
                 status, res = ng.BLOCKED, {**res, "blockReason": ng.B_DUPLICATE, "blockDetail": a["assetId"]}
+            ip0 = dict(rec.get("imagePick") or {})          # (G90) 돌아가면 고른 자리가 지워지므로 먼저 둔다
             if self.mesh_retry_on and rec.get("imagePick") is not None and self._mesh_attempt_done(rec, status, res):
+                self._pc_mesh_result(rec, status, res, "picking_retry", ip=ip0)
+                self._save()
                 return                                   # (G85) 남은 그림으로 돌아감(세션에 한 번만)
             rec["status"] = status
             if status != ng.OK:
@@ -957,10 +1015,12 @@ class SelectionFlow:
                     rec["gate"] = copy.deepcopy(res["gate"])   # G83-d: 막힌 메시의 관문 점수(personLikeScore·labelScores, 사이드카 그대로)
                 self._log_event("selection:none_gen", {"status": status, "blockReason": rec["blockReason"],
                                                        "seconds": rec["seconds"]})
+                self._pc_mesh_result(rec, status, res, "adjusting")
                 self._apply_choice(NONE_CHOICE)
                 return
             cid = self._add_after_none_candidate(a)
             rec.update(asset={**public_asset(a), "origin": ng.ORIGIN}, candidateId=cid, displayPosition=0)
+            self._pc_mesh_result(rec, status, res, "selecting")
             if rec.get("shapeLlmUsed") and self.shape_llm is not None:
                 self.shape_llm["candidateExposed"] = True    # G83-d: LLM 형태 이름으로 만든 물체가 후보 화면에 나옴
             if (rec.get("rewriteUsed") or rec.get("neutralUsed")) and self.rewrite is not None:
@@ -996,6 +1056,90 @@ class SelectionFlow:
     def _image_pick(self) -> dict | None:
         an = self._after_none()
         return an.get("imagePick") if an is not None else None
+
+    # ── G90 고른 그림이 확정까지 갔는지(generation.pickConfirm) ──────────────────────
+    def _pc_note(self, kind: str, **kw) -> None:
+        """(G90) 그림 고르기를 켠 세션의 generation.pickConfirm.events에 한 줄. 끄면 아무것도 쓰지 않는다. lock 안에서 부른다."""
+        if not (self.none_gen is not None and self.none_gen.image_pick and self.data and self.data.get("generation") is not None):
+            return
+        pc = self.data["generation"].setdefault("pickConfirm", {"version": PICK_CONFIRM_VERSION, "events": [], "final": None})
+        pc["events"].append({"kind": kind, "at": now_iso(), **kw})
+        # (CP24-3) [다 고쳤어요]에 닿지 못하고 끝난 세션도 final이 있게: 사건마다 그 시점의 final(complete false)을 다시 적는다
+        if not (pc.get("final") or {}).get("complete"):
+            self._pc_final(complete=False)
+
+    def _pc_mesh_result(self, rec: dict, status: str, res: dict | None, nxt: str | None, ip: dict | None = None) -> None:
+        """(G90) 고른 그림의 메시 결과. nxt = 그 뒤 화면(selecting | picking_retry | adjusting | None — 이미 넘어감)."""
+        ip = ip if ip is not None else rec.get("imagePick")
+        if not ip:
+            return
+        res = res or {}
+        self._pc_note("mesh_result", round=ip["round"], position=ip.get("pickedPosition"), seed=ip.get("pickedSeed"),
+                      status=status, blockReason=res.get("blockReason"), candidateId=rec.get("candidateId") if status == ng.OK else None,
+                      next=nxt)
+
+    # reason: 그림을 골랐는데 확정 물체가 생성물이 아닐 때 마지막으로 일어난 일(events의 마지막 줄 kind에서)
+    _PC_REASONS = {"skip": "skipped", "image_none": "images_declined", "basis_rejected": "basis_rejected",
+                   "preview_dropped": "preview_dropped", "asset_dropped": "asset_dropped",
+                   "asset_copy_failed": "asset_copy_failed"}
+    _PC_NOT_DECISIONS = ("wait_stalled", "session_closed")     # 참여자 결정이 아닌 사건(reason을 정하지 않음)
+
+    def _pc_final(self, complete: bool = True) -> None:
+        """(G90) pickConfirm.final. complete = True는 [다 고쳤어요] 때: 그림을 한 번이라도 골랐는데 확정 형태 출처가 generated_chosen이
+        아니면 pickedNotConfirmed = true와 reason(마지막 사건). complete = False(CP24-3)는 그 전 사건마다 다시 적는 중간 기록 —
+        세션이 거기서 끝나면(실험자 중단·서버 종료·창 닫힘) 그대로 남는다: 확정된 것이 없으므로 그림을 골랐으면 pickedNotConfirmed =
+        true, reason = session_stopped, 그 시점의 단계·메시 상태·마지막 사건을 state에."""
+        gen = (self.data or {}).get("generation") or {}
+        pc = gen.get("pickConfirm")
+        if pc is None:
+            return
+        ev = pc["events"]
+        picks = [e for e in ev if e["kind"] == "image_picked"]
+        meshes = [e for e in ev if e["kind"] == "mesh_result"]
+        if not complete:
+            an = self._after_none() or {}
+            ip = an.get("imagePick") or {}
+            last = ev[-1] if ev else None
+            i_mesh = max((i for i, e in enumerate(ev) if e["kind"] == "mesh_result"), default=-1)
+            i_pick = max((i for i, e in enumerate(ev) if e["kind"] == "image_picked"), default=-1)
+            mesh_state = ("running" if ip.get("outcome") == "picked" and self.stage == "generating"
+                          else ev[i_mesh]["status"] if i_mesh > i_pick else None)
+            pc["final"] = {"complete": False, "imagePicked": bool(picks), "picks": len(picks),
+                           "meshMade": sum(1 for e in meshes if e["status"] == ng.OK),
+                           "pickedNotConfirmed": bool(picks), "reason": "session_stopped" if picks else None,
+                           "state": {"stage": self.stage, "meshStatus": mesh_state, "lastEvent": last["kind"] if last else None,
+                                     "at": now_iso()}}
+            return
+        asset = (self.data.get("form") or {}).get("asset")
+        src = (self.data.get("sources") or {}).get("form.type")
+        confirmed = src == GENERATED_CHOSEN and asset is not None and asset.get("origin") == ng.ORIGIN
+        not_confirmed = bool(picks) and not confirmed
+        reason = None
+        if not_confirmed:
+            dropped = gen.get("assetDropped")
+            # 이미 넘어간 뒤 늦게 온 메시 결과(next null)도 결정이 아니다
+            last = next((e for e in reversed(ev) if e["kind"] not in self._PC_NOT_DECISIONS
+                         and not (e["kind"] == "mesh_result" and e.get("next") is None)), None)
+            if dropped and any(e["kind"] == "candidate_decision" and e["decision"] == "generated_chosen" for e in ev):
+                reason = "form_edited" if dropped.get("reason") == "form_edited" else "asset_dropped"
+            elif last is None:
+                reason = None
+            elif last["kind"] == "mesh_result":
+                reason = f"mesh_{last['status']}"
+            elif last["kind"] == "candidate_decision":
+                reason = "generated_declined" if last["decision"] == "none" else "other_candidate_chosen"
+            elif last["kind"] == "skip":
+                reason = f"skipped_{last.get('phase')}"
+            else:
+                reason = self._PC_REASONS.get(last["kind"], last["kind"])
+        pc["final"] = {"complete": True, "imagePicked": bool(picks), "picks": len(picks), "meshMade": sum(1 for e in meshes if e["status"] == ng.OK),
+                       "generatedShown": any(e["kind"] == "mesh_result" and e["status"] == ng.OK and e.get("next") == "selecting"
+                                             for e in ev),
+                       "generatedChosen": any(e["kind"] == "candidate_decision" and e["decision"] == "generated_chosen"
+                                              for e in ev),
+                       "formTypeSource": src, "formAssetId": asset.get("assetId") if asset else None,
+                       "formAssetDropped": copy.deepcopy(gen.get("assetDropped")),
+                       "pickedNotConfirmed": not_confirmed, "reason": reason}
 
     def _start_image_round(self, at: str | None = None) -> dict:
         """회차 r: 규칙 프롬프트(+ 무채색 화풍 고정 문구) → 이미지 3장(seed = 기준 + 3r + 0·1·2) → 이미지 관문 → 고르기 화면.
@@ -1309,6 +1453,7 @@ class SelectionFlow:
                 if isinstance(self.shape_llm.get("call"), dict):
                     self.shape_llm["call"]["exposure"].update(basisRejected=True, at=at)
             self._log_event("selection:shape_llm", {"status": "basis_rejected", "round": rec["imagePick"]["round"]})
+            self._pc_note("basis_rejected", round=rec["imagePick"]["round"], afterMeshRetry=bool(rec.get("meshRetryActive")))
             self._apply_choice(NONE_CHOICE, at)
             return self.view()
 
@@ -1414,6 +1559,7 @@ class SelectionFlow:
             if choice == NONE_CHOICE:
                 ip.update(status=ng.DECLINED, outcome="none", decidedAt=at)
                 self._log_event("selection:image_pick", {"status": "none", "round": ip["round"]})
+                self._pc_note("image_none", round=ip["round"], afterMeshRetry=bool(rec.get("meshRetryActive")))
                 if self._none_attempts < self.none_gen.image_rounds:
                     return self._start_image_round(at)
                 rec.update(status=ng.DECLINED, endedAt=at)
@@ -1438,6 +1584,8 @@ class SelectionFlow:
                 self.rewrite["imageChosen"] = True
             self._log_event("selection:image_pick", {"status": "picked", "round": ip["round"], "position": pos,
                                                      "seed": img["seed"]})
+            self._pc_note("image_picked", round=ip["round"], position=pos, seed=img["seed"], imageSha256=sha,
+                          afterMeshRetry=bool(rec.get("meshRetryActive")))
             text = self.s.log.data.get("confirmedText")
             if (rec.get("llmPromptUsed") and self._llm_flag()) or \
                     ((rec.get("shapeLlmUsed") or rec.get("rewriteUsed") or rec.get("neutralUsed"))
@@ -1451,10 +1599,12 @@ class SelectionFlow:
                 rec.update(status=ng.BLOCKED, blockReason=job, endedAt=at, seconds=0.0,
                            blockDetail=",".join(self._other_interviews()) or None if job == ng.B_INTERVIEW else None)
                 self._log_event("selection:none_gen", {"status": ng.BLOCKED, "blockReason": job, "phase": "mesh"})
+                self._pc_mesh_result(rec, ng.BLOCKED, {"blockReason": job}, "adjusting")
                 self._apply_choice(NONE_CHOICE, at)
                 return self.view()
             self._none_job = job
             rec["startedAt"] = at
+            self._mesh_wait_t0 = time.monotonic()         # (G90) 화면 상한 계산용(view afterNone.waitElapsedS)
             self.data["stage"] = "generating"
             self._save()
             self._log_event("selection:none_gen", {"status": ng.RUNNING, "phase": "mesh", "seed": img["seed"],
@@ -1476,7 +1626,9 @@ class SelectionFlow:
             return raw
 
     def skip_generation(self) -> dict:
-        """[기다리지 않고 넘어갈게요]: 생성을 끄고 기존 none 경로로. (G75) 고르기 화면의 [넘어갈게요]도 같은 경로."""
+        """[기다리지 않고 넘어갈게요]: 생성을 끄고 기존 none 경로로. (G75) 고르기 화면의 [넘어갈게요]도 같은 경로.
+        (G90, 연구 책임자 결정 2026-11-29) 그림을 고른 뒤 물체를 만드는 동안(phase mesh)에도 받는다 — 대기 문구(mesh_waiting)가 누르면
+        그 물체를 쓰지 않는다고 미리 알린다. 기록은 pickConfirm 사건 skip(phase mesh), final.reason skipped_mesh."""
         with self.lock:
             if self.stage == "picking":
                 rec = self._after_none()
@@ -1485,12 +1637,20 @@ class SelectionFlow:
                 rec.update(status=ng.CANCELLED, participantSkippedPick=True, endedAt=at)
                 self._log_event("selection:none_gen", {"status": ng.CANCELLED, "participantSkippedPick": True,
                                                        "phase": "pick"})
+                self._pc_note("skip", phase="pick", round=rec["imagePick"]["round"],
+                              afterMeshRetry=bool(rec.get("meshRetryActive")))
                 self._apply_choice(NONE_CHOICE, at)
                 return self.view()
             self._require("generating")
             rec = self._after_none()
             ip = rec.get("imagePick")
+            if ip is not None and ip.get("outcome") == "picked":
+                # (G90) 고른 그림으로 만드는 중에 넘어감: 만들던 물체는 쓰지 않는다(아래에서 생성을 끔)
+                waited = round(time.monotonic() - self._mesh_wait_t0, 1) if self._mesh_wait_t0 is not None else None
+                self._pc_note("skip", phase="mesh", round=ip["round"], position=ip.get("pickedPosition"),
+                              seed=ip.get("pickedSeed"), waitedS=waited, afterMeshRetry=bool(rec.get("meshRetryActive")))
             if ip is not None and ip["status"] == ng.RUNNING:
+                self._pc_note("skip", phase="image", round=ip["round"])
                 ip.update(status=ng.CANCELLED, outcome=ng.CANCELLED, decidedAt=now_iso())   # 이미지 대기 중 넘어감
             rec.update(status=ng.CANCELLED, participantSkippedWait=True, endedAt=now_iso())
             self._log_event("selection:none_gen", {"status": ng.CANCELLED, "participantSkippedWait": True})
@@ -1498,6 +1658,31 @@ class SelectionFlow:
             if self._none_job is not None:
                 self._none_job.cancel("participant_skipped_wait")    # 표시만 하고 곧 돌아옴 — 프로세스 끄기는 백그라운드
             return self.view()
+
+    STALL_REASONS = ("poll_failed", "not_found")
+
+    def note_wait_stalled(self, reason: str, waited_s: float | None = None) -> dict:
+        """(G90, CP24-1) 메시 대기 화면이 상태 조회 연속 실패로 고정 안내(mesh_stalled)로 바뀌었다는 화면의 알림(서버가 돌아온 뒤 닿음).
+        단계는 바꾸지 않는다."""
+        if reason not in self.STALL_REASONS:
+            raise SelectionInvalid(f"모르는 사유입니다: {reason}")
+        with self.lock:
+            an = self._after_none() or {}
+            ip = an.get("imagePick") or {}
+            self._pc_note("wait_stalled", reason=reason, waitedS=waited_s, stage=self.stage, round=ip.get("round"))
+            self._save()
+            self._log_event("selection:wait_stalled", {"reason": reason, "waitedS": waited_s, "stage": self.stage})
+            return self.view()
+
+    def note_session_closed(self, reason: str) -> None:
+        """(G90, CP24-3) 서버 종료 등으로 세션이 [다 고쳤어요] 전에 끝남: 중간 final(complete false)에 그 사건을 남긴다.
+        참여자 철회(기록 삭제)는 이 길을 타지 않는다(controller.withdraw가 persist를 끈 뒤 지움)."""
+        with self.lock:
+            pc = ((self.data or {}).get("generation") or {}).get("pickConfirm")
+            if pc is None or (pc.get("final") or {}).get("complete") or not self.persist:
+                return
+            self._pc_note("session_closed", reason=reason, stage=self.stage)
+            self._save()
 
     def cancel_generation(self, reason: str) -> None:
         """철회·종료: 돌고 있는 생성을 끈다(기록은 그대로)."""
@@ -1571,6 +1756,7 @@ class SelectionFlow:
                 self.data["form"]["asset"] = None
                 gen["assetDropped"] = {"assetId": rec["assetId"], "candidateId": rec["candidateId"], "reason": reason,
                                        "detail": (detail or "")[:300]}
+                self._pc_note("asset_dropped", candidateId=rec["candidateId"], reason=reason, source=source)
                 self._save()
                 self._log_event("selection:form_asset_dropped", {"assetId": rec["assetId"], "reason": reason, "source": source})
                 return True
@@ -1609,6 +1795,7 @@ class SelectionFlow:
                     and not any(x.get("origin") == ng.ORIGIN for x in self.cands["candidates"])):
                 # G73: 참여자는 이미 나머지 후보에 [맞는 게 없어요]라고 했다 → 만든 후보를 보일 수 없으면 기존 none 경로
                 an["previewDropped"] = {"reason": reason, "source": source, "at": at}
+                self._pc_note("preview_dropped", candidateId=cid, reason=reason, source=source)
                 self._apply_choice(NONE_CHOICE, at)
             return True
 
@@ -1648,21 +1835,32 @@ class SelectionFlow:
             rec["origin"] = ng.ORIGIN                            # G73: [맞는 게 없어요] 뒤 만든 후보(G62 기본·대안 후보와 구분)
         rec["glb"] = None
         if self.persist:
-            self.dir.mkdir(parents=True, exist_ok=True)
-            stem = "form-asset-" + a["glbSha256"][:16]
-            try:
-                raw = Path(self._asset_paths[cid]).read_bytes()
-                if hashlib.sha256(raw).hexdigest() == a["glbSha256"]:
-                    (self.dir / (stem + ".glb")).write_bytes(raw)
-                    rec["glb"] = stem + ".glb"
-                else:
-                    gen.setdefault("copyErrors", []).append({"assetId": a["assetId"], "reason": "glb_sha256_mismatch"})
-                side = Path(self._sidecar_paths[cid]).read_bytes()
-                (self.dir / (stem + ".json")).write_bytes(side)
-                rec["sidecar"] = stem + ".json"
-            except OSError as exc:
-                gen.setdefault("copyErrors", []).append({"assetId": a["assetId"], "reason": f"copy_failed: {type(exc).__name__}"})
+            glb, side, err = self._copied.pop(cid, None) or self._copy_form_asset(cid, a)
+            rec["glb"], rec["sidecar"] = glb, side
+            if err is not None:
+                gen.setdefault("copyErrors", []).append({"assetId": a["assetId"], "reason": err})
         self.data["form"]["asset"] = rec
+
+    def _copy_form_asset(self, cid: str, a: dict) -> tuple[str | None, str | None, str | None]:
+        """생성 GLB·사이드카를 세션 폴더로 복사 → (glb 파일 이름, 사이드카 파일 이름, 오류 사유). GLB는 sha256이 맞을 때만 적는다."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        stem = "form-asset-" + a["glbSha256"][:16]
+        glb = side = err = None
+        try:
+            raw = Path(self._asset_paths[cid]).read_bytes()
+            if hashlib.sha256(raw).hexdigest() == a["glbSha256"]:
+                (self.dir / (stem + ".glb")).write_bytes(raw)
+                if hashlib.sha256((self.dir / (stem + ".glb")).read_bytes()).hexdigest() == a["glbSha256"]:
+                    glb = stem + ".glb"
+                else:
+                    err = "glb_copy_sha256_mismatch"
+            else:
+                err = "glb_sha256_mismatch"
+            (self.dir / (stem + ".json")).write_bytes(Path(self._sidecar_paths[cid]).read_bytes())
+            side = stem + ".json"
+        except (OSError, KeyError) as exc:
+            err = err or f"copy_failed: {type(exc).__name__}"
+        return glb, side, err
 
     def _drop_asset_if_form_edited(self) -> None:
         """생성 후보를 고른 뒤 형태 조절을 처음과 다른 값으로 끝냈으면 생성 메시를 쓰지 않는다(참여자가 고친 형태가 그려짐)."""
@@ -1719,14 +1917,35 @@ class SelectionFlow:
             raise SelectionInvalid(f"{item}: 정해진 단계 밖의 값입니다: {value!r} (가능: {it['values']})")
         return {it["key"]: float(step)}
 
-    def adjust(self, item: str, value) -> dict:
+    def adjust(self, item: str, value, press: dict | None = None) -> dict:
+        """조절 한 걸음(값 하나로 바꿈) = 사건 하나. press(G88, 선택): 화면이 단계 단추를 한 번 누르는 동안 나온 걸음에 붙이는
+        holdId(누름 묶음)·holdStep(0 = 누른 순간, 1… = 길게 눌러 반복된 걸음)과 순번 seq·client. 같은 client의 지난 seq 이하는
+        기록하지 않고 거부한다(SelectionError → 409). 횟수(count)는 전처럼 걸음 수이고, 반복 걸음 수는 repeatSteps에 따로 센다.
+        CP23-2: 세션에서 조절 요청을 보낸 마지막 client만 유효하다. 새 client의 첫 요청이 받아들여지면 그 client로 넘어가고, 그 앞의
+        client(다른 탭·새로 고치기 전 화면)가 보낸 요청은 409로 거부하고 기록하지 않는다. client 없이 보낸 요청은 전처럼 받는다.
+        press의 inputMode·holdDelayMs·holdIntervalMs(CP23-7)는 adjustments.inputMode·holdTiming에 한 번 적는다."""
+        press = press or {}
         with self.lock:
             self._require("adjusting")
             off = self.unavailable_items()
             if item in off:
                 raise SelectionError(f"이 미리보기 방식({self.preview_mode})에서는 '{item}' 항목이 화면에 반영되지 않아 "
                                      f"꺼 두었습니다({off[item]}, G22).")
+            seq, client = press.get("seq"), press.get("client")
+            if client and client != self._adjust_client and client in self._retired_clients:
+                raise SelectionSuperseded("이 화면보다 나중에 연 화면에서 조절하고 있어 이 화면의 조절은 기록하지 않았습니다.")
+            if seq is not None and client:
+                last = self._adjust_seq.get(client)
+                if last is not None and seq <= last:
+                    raise SelectionError(f"이미 받은 조절 요청보다 앞선 순번입니다(받은 {last}, 이번 {seq}). 기록하지 않았습니다(G88).")
             keys = self._validate(item, value)
+            if client and client != self._adjust_client:
+                if self._adjust_client:
+                    self._retired_clients.add(self._adjust_client)
+                self._adjust_client = client
+            if seq is not None and client:
+                self._adjust_seq[client] = seq
+            self._note_input_mode(press)
             before = self._item_value(item, effective_params(self.spec, self.defaults, self.current))
             self.current.update(keys)
             params = effective_params(self.spec, self.defaults, self.current)
@@ -1740,14 +1959,31 @@ class SelectionFlow:
                 event["formSlots"] = self._form_slots(params)
             if self.ring is not None and item == "color":
                 event["input"] = copy.deepcopy(value)       # G79: 고리({hueStep…})·견본 id·"said" 가운데 무엇으로 바꿨는지
+            hold_step = press.get("holdStep")
+            if press.get("holdId"):
+                event["holdId"] = press["holdId"]           # G88: 같은 누름(길게 누른 묶음)에서 나온 걸음은 같은 id
+                event["holdStep"] = int(hold_step or 0)
             ev.append(event)
             summ = self.data["adjustments"]["items"].setdefault(item, {"count": 0, "first": before, "last": before,
                                                                        "firstAt": at, "lastAt": at})
             summ["count"] += 1
+            if press.get("holdId") and hold_step:
+                summ["repeatSteps"] = summ.get("repeatSteps", 0) + 1   # G88: 그 가운데 길게 눌러 반복된 걸음 수(누른 횟수 = count − repeatSteps)
             summ["last"], summ["lastAt"] = after, at
             self.data["colorChanged"] = self._color_changed()
             self._save()
             return self.view()
+
+    def _note_input_mode(self, ui: dict | None) -> None:
+        """CP23-7: 이 세션의 조절 화면이 누르는 순간 바뀌고 길게 누르면 반복하는 방식(G88)이었음을 한 번 적는다(옛 세션에는 없음)."""
+        if not ui or not ui.get("inputMode") or self.data is None:
+            return
+        adj = self.data["adjustments"]
+        if "inputMode" in adj:
+            return
+        adj["inputMode"] = ui["inputMode"]
+        if ui.get("holdDelayMs") is not None and ui.get("holdIntervalMs") is not None:
+            adj["holdTiming"] = {"delayMs": int(ui["holdDelayMs"]), "intervalMs": int(ui["holdIntervalMs"])}
 
     def _form_slots(self, params: dict) -> dict:
         base = params.get("form.base", "none")
@@ -1913,9 +2149,11 @@ class SelectionFlow:
                          "adjustCount": summ["count"] if summ else 0}
         return out
 
-    def finish(self) -> dict:
+    def finish(self, ui: dict | None = None) -> dict:
+        """ui(G88 CP23-7, 선택): 조절 화면의 입력 방식(inputMode·holdDelayMs·holdIntervalMs). 아직 적지 않았으면 적는다."""
         with self.lock:
             self._require("adjusting")
+            self._note_input_mode(ui)
             self.data["adjustments"]["finishedAt"] = now_iso()
             if self.gen3d:
                 self._drop_asset_if_form_edited()
@@ -1928,6 +2166,8 @@ class SelectionFlow:
                 self.data["llmFill"]["participant"] = self._llm_participant()
             if self.data.get("colorRing") is not None:
                 self.data["colorRing"]["final"] = self._ring_final()     # G79-d: 말함 | llm_quoted | 말하지도 고르지도 않음 | 고름
+            if self.gen3d:
+                self._pc_final()                          # G90: 고른 그림이 확정 물체까지 갔는지(그림 고르기를 켠 세션만)
             self.data["stage"] = "premeasure"
             self._save()
             self._log_event("selection:adjusted", {
@@ -2225,6 +2465,11 @@ class SelectionFlow:
                              else "mesh" if ip["outcome"] == "picked" else None)
                     out["afterNone"].update(phase=phase, round=ip["round"], rounds=an["setting"]["imagePick"]["rounds"],
                                             imagePickStatus=ip["status"])
+                    # G90: 이 회차에서 참여자가 그림을 골랐는가(대기·후보·조절 화면 문구를 '고르신 그림으로'로), 만든 물체가
+                    # 미리보기에 그려지지 않아 후보에서 빠졌는가·고른 물체를 세션 폴더로 옮기지 못했는가(조절 화면 안내)
+                    out["afterNone"]["imagePicked"] = ip["outcome"] == "picked"
+                    out["afterNone"]["previewDropped"] = an.get("previewDropped") is not None
+                    out["afterNone"]["assetCopyFailed"] = an.get("assetCopyFailed") is not None
                     if self.rewrite_on:
                         out["afterNone"]["rewriteOn"] = True       # (G85) 대기 문구 llm_rewrite_waiting
                     if self.stage == "picking" and an.get("rewriteUsed"):
