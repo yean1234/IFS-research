@@ -51,7 +51,8 @@ def test_experiment_runtime_starts_with_g82_on_and_g77_shape_slot_off(tmp_path):
         "llm.backend": "offline", "guard.model_backend": "none", "guard.required": False,
         "session.log_dir": str(tmp_path / "logs"), "preview.mode": "none"})
     rt = Runtime(cfg)                                          # 시작 점검(G82 문구·설정 조합) 통과
-    assert rt.selection_protocol.version == "0.13.0" and rt.llm_shape_prompt is not None
+    assert rt.selection_protocol.version == "0.14.0" and rt.llm_shape_prompt is not None   # G85: experiment는 0.14
+    assert rt.llm_rewrite_prompt is not None                   # G85 시작 점검도 통과
     assert ls.g77_shape_slot_open(cfg) is False                # G77 형태 낱말 칸은 자동으로 꺼짐
     assert any("shape_noun" in w for w in rt.warnings)
 
@@ -139,14 +140,14 @@ def test_selection_records_llm_quote_and_shown_span(tmp_path, fake):
     rt, s, f, llm = start(tmp_path, T_PEBBLE, sid="SYN-G83-B")
     v = none_until_settled(f)
     assert v["stage"] == "picking"
-    assert v["llmShapeBasis"] == {"quote": "조약돌", "text": "'조약돌'이라고 하신 말을 바탕으로 모양을 만들어 볼게요."}
+    assert v["llmShapeBasis"] == {"quote": "디딤돌", "text": "'디딤돌'이라고 하신 말을 바탕으로 모양을 만들어 볼게요."}
     d = valid5(f)
     bs = d["generation"]["shapeLlm"]["basisShown"]
-    assert bs["llmQuote"] == "조약돌이" and bs["llmCharSpan"] == [0, 4]
-    assert bs["shownText"] == "조약돌" and bs["shownSpan"] == [0, 3] and bs["particle"] == "이라고" and bs["trimmed"] is True
+    assert bs["llmQuote"] == "디딤돌이" and bs["llmCharSpan"] == [0, 4]
+    assert bs["shownText"] == "디딤돌" and bs["shownSpan"] == [0, 3] and bs["particle"] == "이라고" and bs["trimmed"] is True
     assert bs["version"] == ls.BASIS_DISPLAY_VERSION
     assert d["generation"]["afterNone"]["shapeLlmBasisShown"] == bs
-    assert d["generation"]["shapeLlm"]["adopted"]["quote"] == "조약돌이"       # LLM 인용은 그대로 남음
+    assert d["generation"]["shapeLlm"]["adopted"]["quote"] == "디딤돌이"       # LLM 인용은 그대로 남음
     assert "pebble" not in json.dumps(v["llmShapeBasis"], ensure_ascii=False)
 
 

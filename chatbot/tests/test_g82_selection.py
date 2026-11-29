@@ -20,8 +20,9 @@ from test_g75_image_pick import calls, fake, pcfg  # noqa: E402,F401
 from test_g77_llm_fill import FakeLLM  # noqa: E402
 
 V05 = Draft202012Validator(json.loads(shared("schemas", "selection.v0.5.json").read_text(encoding="utf-8")))
-T_PEBBLE = "조약돌이 하나 있어요."
-ITEM = {"item": {"quote": "조약돌이", "charSpan": [0, 4], "en": "pebble"}}
+T_PEBBLE = "디딤돌이 하나 있어요."
+# G84(형태 사전 0.3.0): 조약돌이 규칙 사전에 들어가 사전 밖 낱말 예를 디딤돌(0.3.0에 없음)로 바꿈
+ITEM = {"item": {"quote": "디딤돌이", "charSpan": [0, 4], "en": "pebble"}}
 
 
 def gcfg(tmp_path, on=True, **over):
@@ -73,11 +74,14 @@ def test_protocol_012_adds_two_draft_phrases_only():
 def test_configs_experiment_on_and_eval_config_kept():
     # G83: 실험 설정에서 켬(문구 0.13). experiment-g82.toml은 3차 평가 재현용(문구 0.12)으로 남김 — 그 밖은 같다
     e, t = load_config("experiment"), load_config("experiment-g82")
-    assert e.gen3d.on_none_llm_shape is True and e.selection.protocol == "selection_protocol.v0.13.json"
+    assert e.gen3d.on_none_llm_shape is True and e.selection.protocol == "selection_protocol.v0.14.json"   # G85: 0.14(0.13 + G85 문구)
     assert e.gen3d.on_none and e.gen3d.on_none_image_pick and e.mapping.mode == "v2" and e.mapping.llm_fill
     assert t.gen3d.on_none_llm_shape is True and t.selection.protocol == "selection_protocol.v0.12.json"
-    assert t.gen3d == e.gen3d and t.mapping == e.mapping and t.interview == e.interview and t.llm == e.llm
     from dataclasses import replace
+    # G85(2026-11-29)는 experiment에서만 켬 — G82 재현용 설정은 G85 두 키만 꺼진 채로 나머지가 같다
+    assert t.gen3d.on_none_llm_rewrite is False and t.gen3d.on_none_mesh_retry is False
+    assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=False, on_none_mesh_retry=False)
+    assert t.mapping == e.mapping and t.interview == e.interview and t.llm == e.llm
     assert t.selection == replace(e.selection, protocol="selection_protocol.v0.12.json")
 
 
@@ -119,7 +123,7 @@ def test_llm_shape_fills_prompt_basis_line_then_mesh(tmp_path, fake):
     assert v["stage"] == "picking" and len(llm.calls) == 1
     b = v["llmShapeBasis"]
     # G83-b: 화면 낱말은 인용 구간 안의 명사 부분(원문 글자 그대로), 조사는 받침에 맞게
-    assert b["quote"] == "조약돌" and b["text"] == "'조약돌'이라고 하신 말을 바탕으로 모양을 만들어 볼게요."
+    assert b["quote"] == "디딤돌" and b["text"] == "'디딤돌'이라고 하신 말을 바탕으로 모양을 만들어 볼게요."
     assert "pebble" not in json.dumps(b, ensure_ascii=False)                     # 영어 이름은 화면에 보이지 않음
     c0 = calls(tmp_path)[0]
     assert c0["imagePick"]
@@ -164,7 +168,7 @@ def test_second_round_reuses_without_recall(tmp_path, fake):
     assert v["stage"] == "generating"
     wait_stage(f)
     v = f.view()
-    assert v["stage"] == "picking" and v["afterNone"]["round"] == 1 and v["llmShapeBasis"]["quote"] == "조약돌"
+    assert v["stage"] == "picking" and v["afterNone"]["round"] == 1 and v["llmShapeBasis"]["quote"] == "디딤돌"
     assert len(llm.calls) == 1 and len(calls(tmp_path)) == 2
 
 
@@ -218,7 +222,7 @@ def test_api_reject_endpoint_and_web_wiring(tmp_path, fake):
     c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
     wait_stage(s.selection_flow)
     v = c.get(f"/api/sessions/{s.id}/selection").json()
-    assert v["stage"] == "picking" and v["llmShapeBasis"]["quote"] == "조약돌"
+    assert v["stage"] == "picking" and v["llmShapeBasis"]["quote"] == "디딤돌"
     assert c.get("/api/selection/config").json()["phrases"]["llm_shape_basis_wrong_button"] == "그 말이 아니에요"
     r = c.post(f"/api/sessions/{s.id}/selection/shape-basis/reject")
     assert r.status_code == 200 and r.json()["stage"] == "adjusting"
