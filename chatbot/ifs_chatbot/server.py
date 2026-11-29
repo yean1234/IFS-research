@@ -17,7 +17,7 @@ import re
 import sys
 import threading
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -29,7 +29,7 @@ from . import prereport as prereport_mod
 from .controller import SESSION_ID_RE, Runtime, Session, SessionError
 from .paths import WEB_DIR
 from .postinterview import PostInterviewProtocol, PostInterviewStore
-from .selection import SelectionError, SelectionInvalid, selection_dir, ui_config
+from .selection import SelectionError, SelectionInvalid, SelectionSuperseded, selection_dir, ui_config
 from .form_assets import R_PREVIEW_FAILED
 from .preview import PreviewAssetError
 
@@ -97,6 +97,23 @@ class AdjustStep(BaseModel):
     item: str = Field(..., max_length=32, description="form | color | brightness | opacity | size | texture | motion (G10)")
     value: Any = Field(..., description="표의 값(색은 견본 id — 값 표 4.0.0(G79)이면 {\"hueStep\": 0–71, \"saturationStep\": 단계} "
                                         "또는 \"said\"도, 형태·움직임은 이름, 나머지는 정해진 단계의 숫자)")
+    # G88(선택): 단계 단추를 한 번 누르는 동안(길게 누르면 반복) 나온 걸음들의 묶음 id와 그 안의 차례(0 = 누른 순간, 1… = 반복).
+    # seq·client: 화면이 보낸 순번(한 화면 안에서 1부터 늘어남). 서버는 같은 client의 지난 순번 이하를 받지 않는다(옛 값이 덮어쓰지 않게).
+    holdId: str | None = Field(None, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+    holdStep: int | None = Field(None, ge=0, le=10000)
+    seq: int | None = Field(None, ge=1)
+    client: str | None = Field(None, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+    # CP23-7(선택): 이 화면의 조절 입력 방식. 선택 기록 adjustments.inputMode·holdTiming에 한 번 적는다(반복이 없어도)
+    inputMode: Literal["press_repeat"] | None = None
+    holdDelayMs: int | None = Field(None, ge=0, le=10000)
+    holdIntervalMs: int | None = Field(None, ge=1, le=10000)
+
+
+class AdjustFinish(BaseModel):
+    """[다 했어요](선택 본문, G88 CP23-7): 본문 없이 보내면 전과 같다."""
+    inputMode: Literal["press_repeat"] | None = None
+    holdDelayMs: int | None = Field(None, ge=0, le=10000)
+    holdIntervalMs: int | None = Field(None, ge=1, le=10000)
 
 
 class PreviewReport(BaseModel):
@@ -249,6 +266,10 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None, warmup
             return fn(*args)
         except SelectionInvalid as exc:
             raise HTTPException(422, str(exc)) from exc
+        except SelectionSuperseded as exc:
+            # CP23: 화면이 알림 없이 다시 읽기만 하도록 구별되는 code를 준다(글은 기록·연구자용)
+            log.info("조절 요청 거부(다른 화면이 이어받음): %s", exc)
+            raise HTTPException(409, {"code": exc.code, "message": str(exc)}) from exc
         except (SelectionError, SessionError) as exc:
             raise HTTPException(409, str(exc)) from exc
 
@@ -326,11 +347,14 @@ def create_app(cfg: Config | None = None, runtime: Runtime | None = None, warmup
 
     @app.post("/api/sessions/{sid}/adjust")
     def adjust(sid: str, body: AdjustStep):
-        return sel_run(flow(sid).adjust, body.item, body.value)
+        press = {k: getattr(body, k) for k in ("holdId", "holdStep", "seq", "client", "inputMode", "holdDelayMs", "holdIntervalMs")
+                 if getattr(body, k) is not None}
+        return sel_run(flow(sid).adjust, body.item, body.value, press or None)
 
     @app.post("/api/sessions/{sid}/adjust/finish")
-    def adjust_finish(sid: str):
-        return sel_run(flow(sid).finish)
+    def adjust_finish(sid: str, body: AdjustFinish | None = None):
+        ui = body.model_dump(exclude_none=True) if body is not None else None
+        return sel_run(flow(sid).finish, ui or None)
 
     @app.get("/api/sessions/{sid}/final")
     def final(sid: str):
