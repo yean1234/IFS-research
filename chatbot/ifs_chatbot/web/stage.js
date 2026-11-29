@@ -525,40 +525,78 @@
   // G73: [맞는 게 없어요] 뒤 생성 대기. 서버가 끝나면(성공 → 다시 후보 화면, 그 밖 → 조절 화면) 단계를 바꾸므로 GET으로 지켜본다.
   // 다시 그리기는 단계가 바뀔 때만(대기 중에는 같은 화면을 그대로 둔다)
   const POLL_MS = 1500;
+  // G90(CP24-1, 연구 책임자 결정으로 줄임): 그림을 고른 뒤 물체를 만드는 동안 상태 조회가 연달아 5번 실패하거나 404가 오면
+  // 기다림 화면을 멈추고 고정 안내(mesh_stalled — 실험자에게 알려 달라는 말)를 보인다. 시간으로는 끊지 않는다(오래 기다려서라도
+  // 원하는 물체를 얻으려는 참여자가 있다 — 서버의 안전 상한은 on_none_mesh_timeout_s). 조회는 계속한다(서버가 다음 단계로 가면
+  // 그 화면을 그림). 서버가 살아 있으면 그 사실을 기록한다(…/selection/wait-stalled).
+  const MESH_MAX_FAILS = 5;
+  function meshWaitTrack(v, nowMs, cur) {
+    const an = v && v.afterNone;
+    if (!an || v.stage !== "generating" || an.phase !== "mesh") return null;
+    const key = `${an.round}|${an.startedAt}`;
+    if (cur && cur.key === key) return cur;
+    return { key, startMs: nowMs, fails: 0, stalled: null };
+  }
+  function meshWaitCheck(w, failed, status) {
+    if (!w || w.stalled) return w;
+    w.fails = failed ? w.fails + 1 : 0;
+    w.stalled = status === 404 ? "not_found" : w.fails >= MESH_MAX_FAILS ? "poll_failed" : null;
+    return w;
+  }
+  async function pollGet(path) {
+    const res = await fetch(path, { cache: "no-store" });
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d) { const e = new Error(`HTTP ${res.status}`); e.status = res.status; throw e; }
+    return d;
+  }
+  function meshStallCheck(failed, status) {
+    const w = S.meshWait;
+    if (!w || w.stalled) return;
+    meshWaitCheck(w, failed, status);
+    if (!w.stalled) return;
+    fetch(`/api/sessions/${S.sid}/selection/wait-stalled`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: w.stalled, waitedS: Math.round((Date.now() - w.startMs) / 100) / 10 }) }).catch(() => {});
+    draw();
+  }
+
   function pollGenerating() {
     if (S.pollTimer) return;
     S.pollTimer = setTimeout(async () => {
       S.pollTimer = null;
       if (!S.view || S.view.stage !== "generating" || S.busy) { if (S.view && S.view.stage === "generating") pollGenerating(); return; }
       try {
-        const nv = await api("GET", `/api/sessions/${S.sid}/selection`);
+        const nv = await pollGet(`/api/sessions/${S.sid}/selection`);
         if (S.view && S.view.stage === "generating" && !S.busy) {
           S.view = nv;
-          if (nv.stage !== "generating") draw(); else pollGenerating();
+          if (nv.stage !== "generating") { S.meshWait = null; draw(); }
+          else { S.meshWait = meshWaitTrack(nv, Date.now(), S.meshWait); meshStallCheck(false, 200); pollGenerating(); }
         }
-      } catch (e) { pollGenerating(); }
+      } catch (e) { meshStallCheck(true, e && e.status); pollGenerating(); }
     }, POLL_MS);
   }
 
   function drawGenerating(v) {
     pollGenerating();
+    S.meshWait = meshWaitTrack(v, Date.now(), S.meshWait);
+    // G90(CP24-1): 상태 조회가 끊겼으면 기다림 표시 대신 고정 안내만(단추 없음 — 서버에 닿지 않으므로). 문구가 없는 예전 판은 그대로
+    if (S.meshWait && S.meshWait.stalled && phrase("mesh_stalled"))
+      return [intro(phrase("mesh_stalled")),
+              el("p", { class: "warning researcher-only" }, `메시 대기 조회 끊김: ${S.meshWait.stalled}`)];
     // G75: 그림을 그리는 동안(phase image)은 그 문구, 고른 그림으로 물체를 만드는 동안(phase mesh)·G73은 기존 대기 문구
     const imagePhase = !!(v.afterNone && v.afterNone.phase === "image");
-    // G90: 그림을 고른 뒤 그 그림으로 물체를 만드는 동안(phase mesh)은 mesh_waiting('고르신 그림으로 물체를 만들고 있어요')이고
-    // 넘어가기 단추를 두지 않는다 — 누르면 만들던 물체가 버려졌다(서버도 받지 않음, 409). 끝은 시간 한도(on_none_mesh_timeout_s)가 정한다.
+    // G90: 그림을 고른 뒤 그 그림으로 물체를 만드는 동안(phase mesh)은 mesh_waiting — 무엇을 만드는지, 기다리면 보여 준다는 것,
+    // [기다리지 않고 넘어갈게요]를 누르면 그 물체를 쓰지 않는다는 것을 미리 알린다(연구 책임자 결정: 단추는 그대로 둠).
     // 그 문구가 없는 예전 판(0.14 이하)은 none_gen_waiting
     const meshPhase = !!(v.afterNone && v.afterNone.phase === "mesh");
     // G85: 다시 쓰기를 켰으면 그림 대기 문구는 llm_rewrite_waiting(중립 형태일 수 있어 '말씀하신 모양으로'를 쓰지 않음)
     const waitKey = imagePhase ? ((v.afterNone && v.afterNone.rewriteOn) ? "llm_rewrite_waiting" : "image_pick_waiting")
       : (meshPhase && phrase("mesh_waiting")) ? "mesh_waiting" : "none_gen_waiting";
-    const parts = [intro(phrase(waitKey)),
-                   el("div", { class: "gen-wait", role: "status", "aria-live": "polite" }, el("span", { class: "gen-spinner", "aria-hidden": "true" }))];
-    if (!meshPhase && !(v.afterNone && v.afterNone.skipAllowed === false))
-      parts.push(el("div", { class: "buttons stage-actions" },
-        el("button", { type: "button", class: "pick none-gen-skip", "data-fkey": "none-gen-skip",
-                       onclick: (e) => call("POST", `/api/sessions/${S.sid}/selection/none-gen/skip`, undefined, e.currentTarget) },
-          phrase("none_gen_skip_button"))));
-    return parts;
+    return [intro(phrase(waitKey)),
+            el("div", { class: "gen-wait", role: "status", "aria-live": "polite" }, el("span", { class: "gen-spinner", "aria-hidden": "true" })),
+            el("div", { class: "buttons stage-actions" },
+              el("button", { type: "button", class: "pick none-gen-skip", "data-fkey": "none-gen-skip",
+                             onclick: (e) => call("POST", `/api/sessions/${S.sid}/selection/none-gen/skip`, undefined, e.currentTarget) },
+                phrase("none_gen_skip_button")))];
   }
 
   // G75: 3D 모델이 참고할 그림 고르기. 관문을 통과한 그림만 서버가 준 순서(seed 순서)로 나란히, 그림마다 [고르기].
@@ -958,15 +996,18 @@
     }
     // G73: 만들지 못함·실패·시간 초과 뒤 none 경로로 왔으면 짧은 안내 한 줄(사유는 연구자 보기). 참여자가 기다리지 않고 넘어갔으면 없음
     // G83-a: 그림 고르기 화면에서 [그 말이 아니에요]를 눌러 왔을 때도 같은 줄(selection_protocol 0.12부터 그 단추 주석이 정한 대로)
-    // G90: 그림을 고른 뒤 그 그림으로 만들지 못했으면(메시 관문·실패·시간 초과·만든 물체가 미리보기에 그려지지 않음) mesh_unavailable
-    // ('고르신 그림으로는 물체를 만들지 못했어요', 예전 판에는 없어 none_gen_unavailable). 미리보기 탈락도 안내한다(전에는 말없이 조절로 감)
+    // G90: 그림을 고른 뒤 그 그림으로 만들지 못했으면(메시 관문·실패·시간 초과) 또는 만든 물체를 고르기 기록으로 옮기지 못했으면
+    // (CP24-2 복사 실패) mesh_unavailable('고르신 그림으로는 물체를 만들지 못했어요'), 만들었지만 미리보기가 그리지 못해 후보에서
+    // 빠졌으면(CP24-4) mesh_preview_dropped('…화면에 보여 드리지 못했어요'). 예전 판에는 없어 none_gen_unavailable. 그림을 고르지 않은
+    // G73 경로의 미리보기 탈락은 예전처럼 안내 없음
     const an = v.afterNone;
-    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true || an.previewDropped === true)
+    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true || (an.imagePicked && (an.previewDropped === true || an.assetCopyFailed === true)))
       ? [el("p", { class: "msg bot none-gen-note" },
-            an.imagePicked && an.basisRejected !== true && phrase("mesh_unavailable") ? phrase("mesh_unavailable") : phrase("none_gen_unavailable")),
+            an.imagePicked && an.previewDropped === true && phrase("mesh_preview_dropped") ? phrase("mesh_preview_dropped")
+              : an.imagePicked && an.basisRejected !== true && phrase("mesh_unavailable") ? phrase("mesh_unavailable") : phrase("none_gen_unavailable")),
          el("p", { class: "warning researcher-only" },
             `생성 ${an.status}: ${an.basisRejected === true ? "basis_rejected" : an.previewDropped === true ? "preview_dropped"
-              : (an.blockReason || an.error || "")}`)] : [];
+              : an.assetCopyFailed === true ? "asset_copy_failed" : (an.blockReason || an.error || "")}`)] : [];
     return [intro(phrase("figure_intro")), ...genNote, el("p", { class: "msg bot" }, phrase("adjust_intro")),
             el("div", { class: "adjust" },
               el("div", { class: "adjust-preview" }, Preview.node("current", v.current && v.current.summary, v.current && v.current.overrides,

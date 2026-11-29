@@ -164,6 +164,8 @@ class NoneGenJob:
         self.seeds = [int(s) for s in seeds] if seeds else [self.seed]
         self.image = image                  # mesh: (이미지 경로, sha256)
         self.timeout_s = timeout_s
+        # (G90) 예약한 때. 단계 작업(image·mesh)의 대기 한도는 이때부터 잰다(앞 작업의 모델 재적재를 기다린 시간도 참여자가 기다림)
+        self.queued_at = time.monotonic()
         self.cancel_ev = threading.Event()
         self.cancel_reason: str | None = None
         self.proc: subprocess.Popen | None = None
@@ -513,7 +515,8 @@ class NoneGenService:
 
         def work():
             if prev is not None:
-                prev.released.wait(600)                 # 앞 작업의 재적재가 끝날 때까지
+                # 앞 작업의 재적재가 끝날 때까지. (G90) 단계 작업은 자기 대기 한도까지만 기다린다(넘으면 아래에서 곧 시간 초과)
+                prev.released.wait(job.timeout_s if job.kind != "full" and job.timeout_s else 600)
             job.phase = "running"
             try:
                 job.result = self._run(job) if job.kind == "full" else self._run_phase(job)
@@ -695,7 +698,12 @@ class NoneGenService:
         u = res["llmUnload"]
         if u.get("models") and not u.get("ok"):            # (CP13-1) 남은 모델과 GPU를 나눠 쓰지 않는다
             return finish(BLOCKED, blockReason=B_UNLOAD, blockDetail=u.get("problem"))
-        code, stop = self._spawn_wait(cmd, env, run_dir, job, t0, limit)
+        # (G90) 한도는 예약한 때부터(앞 작업의 재적재를 기다린 시간 포함) — 참여자가 기다리는 전체 시간에 끝이 있게
+        t_lim = min(t0, getattr(job, "queued_at", t0))
+        res["timing"]["queuedS"] = round(t0 - t_lim, 2)
+        if time.monotonic() - t_lim > limit:
+            return finish(TIMEOUT, error=f"{limit:g}초를 넘김(생성기 시작 전)")
+        code, stop = self._spawn_wait(cmd, env, run_dir, job, t_lim, limit)
         res["exitCode"] = code
         if stop == CANCELLED:
             return finish(CANCELLED, error=job.cancel_reason)

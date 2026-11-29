@@ -1,15 +1,15 @@
 {
  "run": {
   "base": "http://127.0.0.1:8012",
-  "tag": "1",
-  "startedAt": "2026-11-29T14:21:23",
-  "endedAt": "2026-11-29T14:23:58"
+  "tag": "2",
+  "startedAt": "2026-11-29T15:01:18",
+  "endedAt": "2026-11-29T15:04:02"
  },
  "cases": {
   "C1": {
    "id": "C1",
    "text": "엉킨 실타래 같아요. 가슴 앞에 있어요.",
-   "sessionId": "SYN-G90-C1-1",
+   "sessionId": "SYN-G90-C1-2",
    "screens": {
     "candidates": {
      "stage": "selecting",
@@ -31,16 +31,21 @@
     },
     "meshWait": {
      "msgs": [
-      "고르신 그림으로 물체를 만들고 있어요. 시간이 조금 걸리니 잠시만 기다려 주세요."
+      "고르신 그림으로 입체 물체를 만들고 있어요. 시간이 조금 걸려요. 기다리시면 만든 물체를 보여 드려요. [기다리지 않고 넘어갈게요]를 누르면 이 물체는 쓰지 않고 이어서 진행해요."
      ],
-     "buttons": [],
+     "buttons": [
+      {
+       "fkey": "none-gen-skip",
+       "text": "기다리지 않고 넘어갈게요"
+      }
+     ],
      "afterNone": {
       "status": "running",
       "blockReason": null,
       "error": null,
       "candidateId": null,
-      "noneAt": "2026-11-29T14:21:32+09:00",
-      "startedAt": "2026-11-29T14:22:48+09:00",
+      "noneAt": "2026-11-29T15:01:31+09:00",
+      "startedAt": "2026-11-29T15:02:38+09:00",
       "endedAt": null,
       "seconds": null,
       "participantSkippedWait": false,
@@ -54,7 +59,7 @@
       "imagePickStatus": "picked",
       "imagePicked": true,
       "previewDropped": false,
-      "skipAllowed": false,
+      "assetCopyFailed": false,
       "rewriteOn": true
      }
     },
@@ -72,14 +77,14 @@
      "currentAsset": {
       "assetId": "4ca01c32d7c0895c",
       "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
-      "glbUrl": "/api/sessions/SYN-G90-C1-1/candidates/g-a3786fee1ae9/asset.glb"
+      "glbUrl": "/api/sessions/SYN-G90-C1-2/candidates/g-a3786fee1ae9/asset.glb"
      },
      "formAsset": {
       "candidateId": "g-a3786fee1ae9",
       "assetId": "4ca01c32d7c0895c",
       "glb": "form-asset-6a5e6250f399ecd0.glb",
       "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
-      "sidecarSha256": "6d48eddb5af59a6f11575a8423f122a19e1957cf57f44c72876873e53fe22431",
+      "sidecarSha256": "31ef32b489cab626b87397aaa0b6d19a37e399437b1a3ad2bd63be66d99eb00c",
       "pipeline": "sdxl-triposg",
       "seed": 0,
       "models": [
@@ -195,8 +200,8 @@
     "adjusting": "shots/C1_e_adjusting.png"
    },
    "timings": {
-    "pickToNextS": 67.0,
-    "caseTotalS": 154.7
+    "pickToNextS": 12.8,
+    "caseTotalS": 95.1
    },
    "interview": {
     "waitedForModelsS": 0.0,
@@ -208,11 +213,7 @@
     "state": "done",
     "awaiting": "none",
     "selectionAvailable": true,
-    "seconds": 3.5
-   },
-   "skipDuringMesh": {
-    "status": 409,
-    "body": "고르신 그림으로 물체를 만드는 중이라 지금은 넘어갈 수 없습니다(G90). 다 만들거나 시간 한도가 지나면 다음 화면으로 갑니다."
+    "seconds": 6.5
    },
    "result": "generated_chosen",
    "endStage": "premeasure",
@@ -226,7 +227,7 @@
      "assetId": "4ca01c32d7c0895c",
      "glb": "form-asset-6a5e6250f399ecd0.glb",
      "glbSha256": "6a5e6250f399ecd0e27d3f7710ad1795cd9486c37e4e842ebc0ca0195ca6af5e",
-     "sidecarSha256": "6d48eddb5af59a6f11575a8423f122a19e1957cf57f44c72876873e53fe22431",
+     "sidecarSha256": "31ef32b489cab626b87397aaa0b6d19a37e399437b1a3ad2bd63be66d99eb00c",
      "pipeline": "sdxl-triposg",
      "seed": 0,
      "models": [
@@ -333,7 +334,7 @@
      "displayPosition": 0,
      "operationalId": "g-a3786fee1ae9",
      "operationalIndex": 4,
-     "at": "2026-11-29T14:23:56+09:00",
+     "at": "2026-11-29T15:02:52+09:00",
      "afterNoneGeneration": "ok",
      "acceptedDefault": null
     },
@@ -350,15 +351,15 @@
      "outcome": "picked",
      "pickedPosition": 0,
      "pickedSeed": 0,
-     "seconds": 73.14
+     "seconds": 63.56
     },
-    "meshSeconds": 59.39,
+    "meshSeconds": 8.95,
     "pickConfirm": {
      "version": "ifs-pick-confirm/0.1.0",
      "events": [
       {
        "kind": "image_picked",
-       "at": "2026-11-29T14:22:48+09:00",
+       "at": "2026-11-29T15:02:38+09:00",
        "round": 0,
        "position": 0,
        "seed": 0,
@@ -366,15 +367,8 @@
        "afterMeshRetry": false
       },
       {
-       "kind": "skip_refused",
-       "at": "2026-11-29T14:22:51+09:00",
-       "phase": "mesh",
-       "round": 0,
-       "position": 0
-      },
-      {
        "kind": "mesh_result",
-       "at": "2026-11-29T14:23:54+09:00",
+       "at": "2026-11-29T15:02:50+09:00",
        "round": 0,
        "position": 0,
        "seed": 0,
@@ -385,7 +379,7 @@
       },
       {
        "kind": "candidate_decision",
-       "at": "2026-11-29T14:23:56+09:00",
+       "at": "2026-11-29T15:02:52+09:00",
        "round": 0,
        "generatedCandidateId": "g-a3786fee1ae9",
        "candidateId": "g-a3786fee1ae9",
@@ -393,6 +387,7 @@
       }
      ],
      "final": {
+      "complete": true,
       "imagePicked": true,
       "picks": 1,
       "meshMade": 1,
@@ -401,9 +396,177 @@
       "formTypeSource": "generated_chosen",
       "formAssetId": "4ca01c32d7c0895c",
       "formAssetDropped": null,
-      "skipRefused": 1,
       "pickedNotConfirmed": false,
       "reason": null
+     }
+    }
+   }
+  },
+  "C2": {
+   "id": "C2",
+   "text": "엉킨 실타래 같아요. 가슴 앞에 있어요.",
+   "sessionId": "SYN-G90-C2-2",
+   "screens": {
+    "candidates": {
+     "stage": "selecting",
+     "msgs": [
+      "면담에서 말씀하신 것을 바탕으로, 떠올리신 그것을 대신할 물체를 만들었어요.",
+      "아래 물체 가운데 떠올리신 그것과 가장 가까운 것을 하나 골라 주세요. 맞는 게 없으면 [맞는 게 없어요]를 눌러 주세요."
+     ]
+    },
+    "imageWait": {
+     "msgs": [
+      "그림을 그리고 있어요. 잠시만 기다려 주세요."
+     ],
+     "buttons": [
+      {
+       "fkey": "none-gen-skip",
+       "text": "기다리지 않고 넘어갈게요"
+      }
+     ]
+    },
+    "meshWait": {
+     "msgs": [
+      "고르신 그림으로 입체 물체를 만들고 있어요. 시간이 조금 걸려요. 기다리시면 만든 물체를 보여 드려요. [기다리지 않고 넘어갈게요]를 누르면 이 물체는 쓰지 않고 이어서 진행해요."
+     ],
+     "buttons": [
+      {
+       "fkey": "none-gen-skip",
+       "text": "기다리지 않고 넘어갈게요"
+      }
+     ],
+     "afterNone": {
+      "status": "running",
+      "blockReason": null,
+      "error": null,
+      "candidateId": null,
+      "noneAt": "2026-11-29T15:03:05+09:00",
+      "startedAt": "2026-11-29T15:03:57+09:00",
+      "endedAt": null,
+      "seconds": null,
+      "participantSkippedWait": false,
+      "attempt": 0,
+      "seed": 0,
+      "basisRejected": null,
+      "timeoutS": 180,
+      "phase": "mesh",
+      "round": 0,
+      "rounds": 2,
+      "imagePickStatus": "picked",
+      "imagePicked": true,
+      "previewDropped": false,
+      "assetCopyFailed": false,
+      "rewriteOn": true
+     }
+    },
+    "afterSkip": {
+     "stage": "adjusting",
+     "msgs": [
+      "면담에서 말씀하신 것을 바탕으로, 떠올리신 그것을 대신할 물체를 만들었어요.",
+      "아래 항목으로 물체를 고칠 수 있어요. 떠올리신 그것에 맞게 고친 뒤 [다 고쳤어요]를 눌러 주세요. 고칠 게 없으면 그대로 눌러도 돼요."
+     ]
+    }
+   },
+   "privacy": {
+    "C2_a_image_wait": [],
+    "C2_b_picking": [],
+    "C2_c_mesh_wait": [],
+    "C2_d_after_skip_adjusting": []
+   },
+   "shots": {
+    "imageWait": "shots/C2_a_image_wait.png",
+    "picking": "shots/C2_b_picking.png",
+    "meshWait": "shots/C2_c_mesh_wait.png",
+    "afterSkip": "shots/C2_d_after_skip_adjusting.png"
+   },
+   "timings": {
+    "pickToNextS": 4.9,
+    "caseTotalS": 67.8
+   },
+   "interview": {
+    "waitedForModelsS": 2.0,
+    "turns": 6,
+    "beforeConfirm": {
+     "awaiting": "confirm",
+     "state": "confirm"
+    },
+    "state": "done",
+    "awaiting": "none",
+    "selectionAvailable": true,
+    "seconds": 7.0
+   },
+   "result": "skipped_during_mesh:adjusting",
+   "endStage": "premeasure",
+   "console": [],
+   "record": {
+    "formatVersion": "ifs-selection/0.5",
+    "protocolVersion": "0.15.0",
+    "formTypeSource": "default",
+    "formAsset": null,
+    "glbFileMatches": null,
+    "selection": {
+     "selectedCandidateId": null,
+     "selectedIndex": null,
+     "none": true,
+     "skipped": false,
+     "displayPosition": null,
+     "operationalId": "c-c765bf0413c3",
+     "operationalIndex": 0,
+     "at": "2026-11-29T15:04:00+09:00",
+     "afterNoneGeneration": "cancelled",
+     "acceptedDefault": null
+    },
+    "runnerReady": true,
+    "afterNone": {
+     "status": "cancelled",
+     "chosen": null,
+     "seed": 0,
+     "candidateId": null,
+     "participantSkippedWait": true,
+     "promptRoute": "rule"
+    },
+    "imagePick": {
+     "outcome": "picked",
+     "pickedPosition": 0,
+     "pickedSeed": 0,
+     "seconds": 48.56
+    },
+    "meshSeconds": null,
+    "pickConfirm": {
+     "version": "ifs-pick-confirm/0.1.0",
+     "events": [
+      {
+       "kind": "image_picked",
+       "at": "2026-11-29T15:03:57+09:00",
+       "round": 0,
+       "position": 0,
+       "seed": 0,
+       "imageSha256": "d7bedc44796ed18910ec40e4cd55bd08f724c128345db0a6f87b2de698e68628",
+       "afterMeshRetry": false
+      },
+      {
+       "kind": "skip",
+       "at": "2026-11-29T15:04:00+09:00",
+       "phase": "mesh",
+       "round": 0,
+       "position": 0,
+       "seed": 0,
+       "waitedS": 3.1,
+       "afterMeshRetry": false
+      }
+     ],
+     "final": {
+      "complete": true,
+      "imagePicked": true,
+      "picks": 1,
+      "meshMade": 0,
+      "generatedShown": false,
+      "generatedChosen": false,
+      "formTypeSource": "default",
+      "formAssetId": null,
+      "formAssetDropped": null,
+      "pickedNotConfirmed": true,
+      "reason": "skipped_mesh"
      }
     }
    }

@@ -2,10 +2,14 @@
 
 보고된 증상(연구 책임자, 실험 세션): 생성된 그림을 골랐는데 기다리라는 문구가 '하나 더 만들고 있어요'로 읽혔고, 대기 화면의
 [기다리지 않고 넘어갈게요]를 누르자 고른 그림으로 만들던 물체가 버려져 확정 물체가 생성물이 아니었다. 고친 뒤:
-- 고른 그림으로 물체를 만드는 동안(phase mesh) 문구는 mesh_waiting, 넘어가기 단추 없음, 서버도 넘어가기를 받지 않음(409).
+- 그림 고르기 안내 끝에 흐름 한 문장. 고른 그림으로 물체를 만드는 동안(phase mesh) 문구는 mesh_waiting(기다리면 보여 주고, 넘어가면
+  그 물체는 쓰지 않는다고 알림). [기다리지 않고 넘어갈게요]는 그대로 둔다(연구 책임자 결정 2026-11-29) — 누르면 기록 skip(phase mesh).
+- 실험 설정의 메시 단계 한도는 600초(안전 상한). 생성기가 비정상 종료하면 곧 실패. 화면은 상태 조회가 끊겼을 때만 mesh_stalled.
 - 만든 물체는 후보 맨 앞(mesh_ready), 고르면 조절 화면의 현재 물체, [다 고쳤어요] 뒤 selection.json(form.asset·sources)이 그 물체.
-- 못 만들면 '고르신 그림으로는 물체를 만들지 못했어요'(mesh_unavailable). 남은 그림으로 돌아가면 mesh_retry_note 그대로.
-- 기록 generation.pickConfirm: 고름·메시 결과·그 뒤 단추·후보 결정, final.pickedNotConfirmed·reason.
+  세션 폴더로 복사·sha256 확인이 안 되면 생성물로 확정하지 않음(CP24-2).
+- 못 만들면 mesh_unavailable, 만들었지만 화면에 못 그리면 mesh_preview_dropped. 남은 그림으로 돌아가면 mesh_retry_note 그대로.
+- 기록 generation.pickConfirm: 고름·메시 결과·그 뒤 단추·후보 결정, final(complete·pickedNotConfirmed·reason). [다 고쳤어요] 전에는
+  중간 final(complete false, reason session_stopped).
 생성기는 대역(tests/fixtures/fake_gen3d.py), LLM은 쓰지 않거나 오프라인. 모든 대사는 합성이다."""
 import hashlib
 import json
@@ -24,7 +28,7 @@ from ifs_chatbot import none_gen as ng
 from ifs_chatbot.config import load_config
 from ifs_chatbot.controller import Runtime
 from ifs_chatbot.paths import WEB_DIR, shared
-from ifs_chatbot.selection import PICK_CONFIRM_VERSION, R_PREVIEW_FAILED, SelectionError, ui_config
+from ifs_chatbot.selection import PICK_CONFIRM_VERSION, R_PREVIEW_FAILED, ui_config
 from ifs_chatbot.server import create_app
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -34,11 +38,15 @@ from test_g75_image_pick import calls, fake, pcfg  # noqa: E402,F401
 P15 = "selection_protocol.v0.15.json"
 V04 = Draft202012Validator(json.loads(shared("schemas", "selection.v0.4.json").read_text(encoding="utf-8")))
 V05 = Draft202012Validator(json.loads(shared("schemas", "selection.v0.5.json").read_text(encoding="utf-8")))
-NEW = {"mesh_waiting", "mesh_ready", "mesh_unavailable"}
+NEW = {"mesh_waiting", "mesh_ready", "mesh_unavailable", "mesh_preview_dropped", "mesh_stalled"}
+FLOW = "그림을 하나 고르시면 그 그림으로 입체 물체를 만들어 보여 드려요."            # 연구 책임자 결정(2026-11-29)
 TEXT = {
-    "mesh_waiting": "고르신 그림으로 물체를 만들고 있어요. 시간이 조금 걸리니 잠시만 기다려 주세요.",
+    "mesh_waiting": ("고르신 그림으로 입체 물체를 만들고 있어요. 시간이 조금 걸려요. 기다리시면 만든 물체를 보여 드려요. "
+                     "[기다리지 않고 넘어갈게요]를 누르면 이 물체는 쓰지 않고 이어서 진행해요."),
     "mesh_ready": "고르신 그림으로 만든 물체를 맨 앞에 더했어요. 가장 가까운 것을 하나 골라 주세요. 맞는 게 없으면 [맞는 게 없어요]를 눌러 주세요.",
     "mesh_unavailable": "고르신 그림으로는 물체를 만들지 못했어요. 이어서 진행할게요.",
+    "mesh_preview_dropped": "고르신 그림으로 만든 물체를 화면에 보여 드리지 못했어요. 이어서 진행할게요.",   # CP24-4
+    "mesh_stalled": "화면이 멈춘 것 같아요. 실험자에게 알려 주세요.",                                       # CP24-1
 }
 
 
@@ -74,14 +82,19 @@ def kinds(f):
 
 
 # ── 문구(0.15.0)·설정 ──────────────────────────────────────────────────────────
-def test_protocol_015_adds_three_draft_phrases_only():
+def test_protocol_015_draft_phrases():
     a = json.loads(shared("protocol", "selection_protocol.v0.14.json").read_text(encoding="utf-8"))
     b = json.loads(shared("protocol", P15).read_text(encoding="utf-8"))
     assert b["protocolVersion"] == "0.15.0" and b["status"] == "draft"
     assert b["changes"][0]["version"] == "0.15.0" and b["changes"][0]["status"] == "draft" and "G90" in b["changes"][0]["source"]
     assert b["changes"][1:] == a["changes"]
     assert set(b["phrases"]) - set(a["phrases"]) == NEW and set(a["phrases"]) <= set(b["phrases"])
-    assert all(b["phrases"][k] == a["phrases"][k] for k in a["phrases"])          # 기존 문구는 글·주석 모두 그대로
+    # 바뀐 것은 그림 고르기 화면 맨 위 안내 둘뿐: 앞 문장은 그대로, 끝에 흐름 한 문장(연구 책임자 결정)
+    changed = {k for k in a["phrases"] if b["phrases"][k] != a["phrases"][k]}
+    assert changed == {"image_pick_intro", "llm_rewrite_neutral"}
+    for k in changed:
+        assert b["phrases"][k]["text"] == a["phrases"][k]["text"] + " " + FLOW and b["phrases"][k]["status"] == "draft"
+        assert "G90" in b["phrases"][k]["source"] and b["phrases"][k]["note"] == a["phrases"][k]["note"]
     assert b["adjustItemLabels"] == a["adjustItemLabels"] and b["premeasure"] == a["premeasure"]
     for k in NEW:
         p = b["phrases"][k]
@@ -89,53 +102,64 @@ def test_protocol_015_adds_three_draft_phrases_only():
         assert not any(w in p["text"] for w in ("치료", "진단", "내담자", "증상", "상처")), k      # 원칙 8
         assert not any(c.isascii() and c.isalpha() for c in p["text"]), k                         # 영어 없음
         assert not any(w in p["text"] for w in ("사람", "동물", "얼굴")), k                        # 왜 막혔는지 말하지 않음
+    assert all("CP24" in b["phrases"][k]["source"] for k in ("mesh_preview_dropped", "mesh_stalled"))
     assert "하나 더" not in b["phrases"]["mesh_waiting"]["text"] and b["phrases"]["mesh_waiting"]["text"].startswith("고르신 그림으로")
+    # 대기 문구가 단추 이름을 그대로 부른다(단추 글은 기존 키 그대로)
+    assert f"[{b['phrases']['none_gen_skip_button']['text']}]" in b["phrases"]["mesh_waiting"]["text"]
+    assert b["phrases"]["none_gen_skip_button"] == a["phrases"]["none_gen_skip_button"]
     assert b["phrases"]["mesh_unavailable"]["text"].startswith("고르신 그림으로는")
-    # 넘어가기 단추 문구는 바꾸지 않음(그림 대기·고르기 화면에서는 계속 씀)
-    assert b["phrases"]["none_gen_skip_button"]["text"] == "기다리지 않고 넘어갈게요"
 
 
-def test_experiment_uses_015_and_runtime_serves_phrases(tmp_path):
+def test_experiment_uses_015_600s_and_runtime_serves_phrases(tmp_path):
     e = load_config("experiment")
     assert e.selection.protocol == P15 and e.gen3d.on_none_image_pick and e.gen3d.on_none_mesh_retry
+    assert e.gen3d.on_none_mesh_timeout_s == 600.0                                  # G90: 안전 상한으로만(연구 책임자 결정)
     rt = Runtime(e.with_overrides(**{"llm.backend": "offline", "guard.model_backend": "none", "guard.required": False,
                                      "session.log_dir": str(tmp_path / "logs"), "preview.mode": "none"}))
-    assert rt.selection_protocol.version == "0.15.0"
+    assert rt.selection_protocol.version == "0.15.0" and rt.none_gen.mesh_timeout_s == 600.0
+    assert rt.none_gen.setting()["imagePick"]["meshTimeoutS"] == 600.0
     ph = ui_config(rt.selection_protocol, rt.candidate_table, {}, True)["phrases"]
-    assert {k: ph[k] for k in NEW} == TEXT
+    assert {k: ph[k] for k in NEW} == TEXT and ph["image_pick_intro"].endswith(FLOW) and ph["llm_rewrite_neutral"].endswith(FLOW)
     for name in ("default", "pilot", "v4", "v4-gen3d", "bridge", "mac8gb", "experiment-g82", "experiment-g85"):
         assert load_config(name).selection.protocol != P15, name                      # 다른 설정은 예전 판 그대로
 
 
-# ── 고른 그림으로 만드는 동안: 넘어가기를 받지 않음 ───────────────────────────────────────
-def test_mesh_wait_refuses_skip_and_keeps_making(tmp_path, fake):
-    fake(delay=1.5)
-    rt, s, f = start(tmp_path, "SYN-G90-WAIT")
+# ── 고른 그림으로 만드는 동안: 넘어가기는 받고(연구 책임자 결정) 기록으로 가려냄 ─────────────────────
+def test_mesh_wait_skip_accepted_and_recorded(tmp_path, fake):
+    fake(delay=3.0)
+    rt, s, f = start(tmp_path, "SYN-G90-SKIPMESH")
     to_picking(f)
     v = f.pick_image("1")
     an = v["afterNone"]
-    assert v["stage"] == "generating" and an["phase"] == "mesh" and an["imagePicked"] is True and an["skipAllowed"] is False
+    assert v["stage"] == "generating" and an["phase"] == "mesh" and an["imagePicked"] is True
+    out = js_generating(v, phrases())                                               # 화면: 대기 문구 + 넘어가기 단추
+    assert out["texts"][0] == TEXT["mesh_waiting"] and out["buttons"] == ["none-gen-skip"]
     job = f._none_job
-    with pytest.raises(SelectionError):
-        f.skip_generation()
-    assert f.stage == "generating" and not job.cancel_ev.is_set()                  # 만들던 물체를 버리지 않음
-    wait_stage(f)
-    v = f.view()
-    assert v["stage"] == "selecting" and v["candidates"][0].get("afterNone") is True and v["afterNone"]["imagePicked"] is True
-    assert kinds(f) == ["image_picked", "skip_refused", "mesh_result"]
+    v = f.skip_generation()
+    assert v["stage"] == "adjusting" and v["selection"]["none"] is True and v["formAsset"] is None
+    assert v["afterNone"]["status"] == "cancelled" and v["afterNone"]["participantSkippedWait"] is True
+    assert js_gen_note(v, phrases()) is None                                         # 참여자가 넘어감: 안내 없음
+    assert job.wait(30) and job.cancel_ev.is_set()                                  # 만들던 물체는 쓰지 않음(생성기 끔)
+    time.sleep(0.3)
     ev = f.data["generation"]["pickConfirm"]["events"]
-    assert ev[0]["position"] == 1 and ev[0]["seed"] == 1 and ev[2]["status"] == "ok" and ev[2]["next"] == "selecting"
-    assert ev[2]["candidateId"] == v["candidates"][0]["id"]
-    assert f.data["generation"]["pickConfirm"]["version"] == PICK_CONFIRM_VERSION
-    assert any(e["type"] == "selection:none_gen_skip_refused" for e in s.log.data["events"])
+    assert [e["kind"] for e in ev][:2] == ["image_picked", "skip"] and ev[1]["phase"] == "mesh" and ev[1]["position"] == 1
+    assert ev[1]["waitedS"] is not None and ev[1]["waitedS"] >= 0
+    assert all(e["kind"] != "mesh_result" or e["next"] is None for e in ev)          # 늦게 온 결과는 화면을 바꾸지 않음
+    assert f.stage == "adjusting"
+    f.finish()
+    d = valid(f)
+    fin = d["generation"]["pickConfirm"]["final"]
+    assert fin["complete"] is True and fin["pickedNotConfirmed"] is True and fin["reason"] == "skipped_mesh"
+    assert d["form"]["asset"] is None and d["sources"]["form.type"] != "generated_chosen"
+    assert "skipRefused" not in fin
 
 
 def test_image_wait_and_picking_still_skippable(tmp_path, fake):
-    # 그림을 고르기 전(그림 대기·고르기 화면)은 지금처럼 넘어갈 수 있다
+    # 그림을 고르기 전(그림 대기)도 지금처럼 넘어갈 수 있다 — 고른 그림이 없으므로 pickedNotConfirmed는 false
     fake(image="hang")
     rt, s, f = start(tmp_path, "SYN-G90-IMGSKIP")
     v = f.select("none")
-    assert v["afterNone"]["phase"] == "image" and v["afterNone"]["skipAllowed"] is True and v["afterNone"]["imagePicked"] is False
+    assert v["afterNone"]["phase"] == "image" and v["afterNone"]["imagePicked"] is False
     job = f._none_job
     assert f.skip_generation()["stage"] == "adjusting"
     assert job.wait(30)
@@ -144,8 +168,8 @@ def test_image_wait_and_picking_still_skippable(tmp_path, fake):
     assert fin["imagePicked"] is False and fin["pickedNotConfirmed"] is False and fin["reason"] is None
 
 
-def test_api_skip_during_mesh_is_409_then_generated_arrives(tmp_path, fake):
-    fake(delay=1.0)
+def test_api_skip_during_mesh_accepted(tmp_path, fake):
+    fake(delay=3.0)
     rt = Runtime(gcfg(tmp_path))
     c = TestClient(create_app(runtime=rt, warmup=False))
     s = done_session(rt, "SYN-G90-API", T_SHAPE)
@@ -153,13 +177,30 @@ def test_api_skip_during_mesh_is_409_then_generated_arrives(tmp_path, fake):
     c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
     wait_stage(s.selection_flow)
     r = c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": "0"})
-    assert r.status_code == 200 and r.json()["afterNone"]["skipAllowed"] is False
+    assert r.status_code == 200 and r.json()["afterNone"]["phase"] == "mesh" and "skipAllowed" not in r.json()["afterNone"]
+    job = s.selection_flow._none_job
     r = c.post(f"/api/sessions/{s.id}/selection/none-gen/skip")
-    assert r.status_code == 409 and "SYN-" not in r.json()["detail"] and "\\" not in r.json()["detail"]
-    wait_stage(s.selection_flow)
-    v = c.get(f"/api/sessions/{s.id}/selection").json()
-    assert v["stage"] == "selecting" and v["candidates"][0]["afterNone"] is True
+    assert r.status_code == 200 and r.json()["stage"] == "adjusting"
+    assert job.wait(30)
     assert c.get("/api/selection/config").json()["phrases"]["mesh_waiting"] == TEXT["mesh_waiting"]
+    assert not any(e["type"] == "selection:none_gen_skip_refused" for e in s.log.data["events"])
+
+
+def test_mesh_wait_without_skip_gives_object(tmp_path, fake):
+    # 기다리면 만든 물체가 후보 맨 앞에 나온다
+    fake(delay=1.5)
+    rt, s, f = start(tmp_path, "SYN-G90-WAIT")
+    to_picking(f)
+    f.pick_image("1")
+    wait_stage(f)
+    v = f.view()
+    assert v["stage"] == "selecting" and v["candidates"][0].get("afterNone") is True and v["afterNone"]["imagePicked"] is True
+    assert js_ready_text(v, phrases()) == TEXT["mesh_ready"]
+    ev = f.data["generation"]["pickConfirm"]["events"]
+    assert [e["kind"] for e in ev] == ["image_picked", "mesh_result"]
+    assert ev[0]["position"] == 1 and ev[0]["seed"] == 1 and ev[1]["status"] == "ok" and ev[1]["next"] == "selecting"
+    assert ev[1]["candidateId"] == v["candidates"][0]["id"]
+    assert f.data["generation"]["pickConfirm"]["version"] == PICK_CONFIRM_VERSION
 
 
 # ── 끝에서 끝까지: 만든 물체를 골라 확정하면 기록과 Unity 선택 파일이 그 물체 ───────────────────────
@@ -216,10 +257,8 @@ def test_end_to_end_experiment_config(tmp_path, fake):
     f.start()
     to_picking(f)
     v = f.pick_image("0")
-    assert v["afterNone"]["skipAllowed"] is False
-    with pytest.raises(SelectionError):
-        f.skip_generation()
-    wait_stage(f)
+    assert v["afterNone"]["phase"] == "mesh" and js_generating(v, phrases())["texts"][0] == TEXT["mesh_waiting"]
+    wait_stage(f)                                                                   # 기다림(넘어가지 않음)
     v = f.view()
     gid = v["candidates"][0]["id"]
     assert v["stage"] == "selecting" and v["candidates"][0]["afterNone"] is True
@@ -256,7 +295,7 @@ def test_mesh_gate_retry_then_skip(tmp_path, fake, monkeypatch):
     v = f.view()
     # 관문에 막혀 남은 그림으로 돌아옴: '고르신 그림으로는 물체를 만들지 못했어요. 남은 그림 가운데 하나를 골라 주세요.'
     assert v["stage"] == "picking" and v["meshRetry"]["text"] == f.protocol.text("mesh_retry_note")
-    assert v["meshRetry"]["text"].startswith("고르신 그림으로는") and v["afterNone"]["skipAllowed"] is True
+    assert v["meshRetry"]["text"].startswith("고르신 그림으로는")
     ev = f.data["generation"]["pickConfirm"]["events"]
     assert ev[-1]["kind"] == "mesh_result" and ev[-1]["status"] == "blocked" and ev[-1]["next"] == "picking_retry"
     assert ev[-1]["position"] == 0 and ev[-1]["seed"] == 0 and ev[-1]["blockReason"] == "person_like"
@@ -306,7 +345,7 @@ def test_generated_declined_then_next_round_skip(tmp_path, fake):
     f.pick_image("0")
     wait_stage(f)
     v = f.select("none")                                                           # 만든 물체에도 [맞는 게 없어요] → 2회차 그림
-    assert v["stage"] == "generating" and v["afterNone"]["phase"] == "image" and v["afterNone"]["skipAllowed"] is True
+    assert v["stage"] == "generating" and v["afterNone"]["phase"] == "image"
     wait_stage(f)
     f.skip_generation()
     f.finish()
@@ -339,7 +378,7 @@ def test_preview_dropped_generated_has_note_and_record(tmp_path, fake):
     assert f.drop_generated(gid, R_PREVIEW_FAILED, "합성 실패", "client:webgl")
     v = f.view()
     assert v["stage"] == "adjusting" and v["afterNone"]["previewDropped"] is True
-    assert js_gen_note(v, phrases()) == TEXT["mesh_unavailable"]                   # 전에는 말없이 조절로 감
+    assert js_gen_note(v, phrases()) == TEXT["mesh_preview_dropped"]               # 전에는 말없이 조절로 감. 만들긴 했으므로 '못 만듦'이 아님(CP24-4)
     f.finish()
     assert f.data["generation"]["pickConfirm"]["final"]["reason"] == "preview_dropped"
 
@@ -353,7 +392,7 @@ def test_image_pick_off_no_record_and_g73_skip_unchanged(tmp_path, fake):
     f = s.selection()
     f.start()
     v = f.select("none")
-    assert v["stage"] == "generating" and "skipAllowed" not in v["afterNone"]
+    assert v["stage"] == "generating" and "imagePicked" not in v["afterNone"]
     assert f.skip_generation()["stage"] == "adjusting"
     f.finish()
     assert "pickConfirm" not in f.data["generation"]
@@ -364,7 +403,7 @@ def test_participant_view_has_no_ids_paths_english_in_new_text(tmp_path, fake):
     to_picking(f)
     v = f.pick_image("0")
     shown = js_generating(v, phrases())
-    assert shown["texts"] == [TEXT["mesh_waiting"]]
+    assert shown["texts"] == [TEXT["mesh_waiting"], phrases()["none_gen_skip_button"]]
     assert s.id not in json.dumps(shown, ensure_ascii=False) and str(tmp_path) not in json.dumps(shown, ensure_ascii=False)
     wait_stage(f)
 
@@ -401,14 +440,19 @@ def _node(body: str, view: dict, ph: dict):
 
 
 def _fn(name: str) -> str:
-    m = re.search(r"\n  function " + name + r"\(v\) \{[\s\S]*?\n  \}\n", JS)
+    m = re.search(r"\n  function " + name + r"\([^)]*\) \{[\s\S]*?\n  \}\n", JS)
     assert m, name
     return m.group(0)
 
 
-def js_generating(view, ph):
-    return _node(_fn("drawGenerating") + "const parts = drawGenerating(view);"
-                 "process.stdout.write(JSON.stringify({texts: parts.flatMap(texts), buttons: parts.flatMap(buttons)}));", view, ph)
+MESH_HELPERS = (re.search(r"\n  const MESH_MAX_FAILS = [^\n]*\n", JS).group(0) + _fn("meshWaitTrack") + _fn("meshWaitCheck"))
+
+
+def js_generating(view, ph, mesh_wait=None):
+    pre = f"S.meshWait = {json.dumps(mesh_wait)};" if mesh_wait is not None else ""
+    return _node(MESH_HELPERS + _fn("drawGenerating") + pre + "const parts = drawGenerating(view);"
+                 "process.stdout.write(JSON.stringify({texts: parts.flatMap(texts), buttons: parts.flatMap(buttons), "
+                 "spinner: JSON.stringify(parts).includes('gen-spinner')}));", view, ph)
 
 
 def js_gen_note(view, ph):
@@ -426,13 +470,13 @@ def js_ready_text(view, ph):
                  view, ph)
 
 
-def test_web_mesh_wait_text_and_no_skip_button():
-    mesh = {"stage": "generating", "afterNone": {"phase": "mesh", "imagePicked": True, "skipAllowed": False}}
-    out = js_generating(mesh, phrases())
-    assert out["texts"] == [TEXT["mesh_waiting"]] and out["buttons"] == []
-    old = js_generating(mesh, phrases_014())                                       # 예전 판 문구: 글만 none_gen_waiting, 단추는 여전히 없음
-    assert old["texts"] == [phrases_014()["none_gen_waiting"]] and old["buttons"] == []
-    img = {"stage": "generating", "afterNone": {"phase": "image", "rewriteOn": True, "imagePicked": False, "skipAllowed": True}}
+def test_web_mesh_wait_text_and_skip_button():
+    mesh = {"stage": "generating", "afterNone": {"phase": "mesh", "imagePicked": True}}
+    out = js_generating(mesh, phrases())                                            # 연구 책임자 결정: 단추는 그대로 둔다
+    assert out["texts"] == [TEXT["mesh_waiting"], phrases()["none_gen_skip_button"]] and out["buttons"] == ["none-gen-skip"]
+    old = js_generating(mesh, phrases_014())                                       # 예전 판 문구: 글만 none_gen_waiting
+    assert old["texts"][0] == phrases_014()["none_gen_waiting"] and old["buttons"] == ["none-gen-skip"]
+    img = {"stage": "generating", "afterNone": {"phase": "image", "rewriteOn": True, "imagePicked": False}}
     out = js_generating(img, phrases())
     assert out["texts"] == [phrases()["llm_rewrite_waiting"], phrases()["none_gen_skip_button"]] and out["buttons"] == ["none-gen-skip"]
     g73 = {"stage": "generating", "afterNone": {"status": "running"}}               # G73(그림 고르기 끔): 그대로
@@ -457,3 +501,230 @@ def test_web_ready_and_unavailable_texts():
     assert js_gen_note({"afterNone": {"status": "declined", "imagePicked": False}, "selection": sel_none}, phrases()) is None
     for st in ("blocked", "failed", "timeout"):
         assert js_gen_note({"afterNone": {"status": st, "imagePicked": True}, "selection": sel_none}, phrases()) == TEXT["mesh_unavailable"]
+    # CP24-4: 만들었지만 화면에 그리지 못함 / CP24-2: 복사 실패 / G73(그림 안 고름)의 미리보기 탈락은 예전처럼 안내 없음
+    ok_none = {"status": "ok", "imagePicked": True}
+    assert js_gen_note({"afterNone": {**ok_none, "previewDropped": True}, "selection": sel_none}, phrases()) == TEXT["mesh_preview_dropped"]
+    assert js_gen_note({"afterNone": {**ok_none, "assetCopyFailed": True}, "selection": sel_none}, phrases()) == TEXT["mesh_unavailable"]
+    assert js_gen_note({"afterNone": {"status": "ok", "previewDropped": True}, "selection": sel_none}, phrases()) is None
+
+
+# ── Codex CP24 판정 뒤(연구 책임자 결정 2026-11-29로 1번을 줄임) ─────────────────────────────────────
+# CP24-1: 대기 화면은 시간으로 끊지 않고 상태 조회 연속 실패·404일 때만 고정 안내 · 생성기 비정상 종료는 곧 회수(서버)
+def test_web_mesh_wait_stalls_only_on_poll_failures():
+    view = {"stage": "generating", "afterNone": {"phase": "mesh", "round": 0, "startedAt": "t0", "imagePicked": True}}
+    body = ("const now = 1000000; const w = meshWaitTrack(view, now, null);"
+            "const out = {same: meshWaitTrack(view, now + 5000, w) === w, hasDeadline: 'deadline' in w};"
+            "const a = meshWaitTrack(view, now, null); for (let i = 0; i < 1000; i++) meshWaitCheck(a, false, 200); out.longWait = a.stalled;"
+            "const b = meshWaitTrack(view, now, null); for (let i = 0; i < 4; i++) meshWaitCheck(b, true, 500); out.four = b.stalled;"
+            "meshWaitCheck(b, true, undefined); out.five = b.stalled;"
+            "const c = meshWaitTrack(view, now, null); meshWaitCheck(c, true, 500); meshWaitCheck(c, false, 200); out.reset = c.fails;"
+            "meshWaitCheck(c, true, 404); out.notFound = c.stalled;"
+            "out.otherPhase = meshWaitTrack({stage: 'generating', afterNone: {phase: 'image'}}, now, null);"
+            "process.stdout.write(JSON.stringify(out));")
+    out = _node(MESH_HELPERS + body, view, phrases())
+    assert out == {"same": True, "hasDeadline": False, "longWait": None, "four": None, "five": "poll_failed",
+                   "reset": 0, "notFound": "not_found", "otherPhase": None}
+    stalled = {"key": "0|t0", "startMs": 0, "fails": 5, "stalled": "poll_failed"}
+    out = js_generating(view, phrases(), mesh_wait=stalled)
+    assert out["texts"][0] == TEXT["mesh_stalled"] and out["buttons"] == [] and out["spinner"] is False
+    out = js_generating(view, phrases(), mesh_wait={**stalled, "fails": 0, "stalled": None})
+    assert out["texts"][0] == TEXT["mesh_waiting"] and out["buttons"] == ["none-gen-skip"] and out["spinner"] is True
+    js = (WEB_DIR / "stage.js").read_text(encoding="utf-8")
+    assert "/selection/wait-stalled" in js and "pollGet(" in js and "MESH_GRACE_S" not in js
+
+
+def test_api_wait_stalled_is_recorded_and_changes_nothing(tmp_path, fake):
+    fake(mesh="hang")
+    rt = Runtime(gcfg(tmp_path))
+    c = TestClient(create_app(runtime=rt, warmup=False))
+    s = done_session(rt, "SYN-G90-STALL", T_SHAPE)
+    c.post(f"/api/sessions/{s.id}/candidates")
+    c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
+    wait_stage(s.selection_flow)
+    c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": "0"})
+    job = s.selection_flow._none_job
+    for bad in ("bogus", "deadline"):                                               # 시간 사유는 없앴다
+        assert c.post(f"/api/sessions/{s.id}/selection/wait-stalled", json={"reason": bad}).status_code == 422
+    r = c.post(f"/api/sessions/{s.id}/selection/wait-stalled", json={"reason": "poll_failed", "waitedS": 211.0})
+    assert r.status_code == 200 and r.json()["stage"] == "generating" and not job.cancel_ev.is_set()
+    ev = s.selection_flow.data["generation"]["pickConfirm"]["events"]
+    assert ev[-1]["kind"] == "wait_stalled" and ev[-1]["reason"] == "poll_failed" and ev[-1]["waitedS"] == 211.0
+    assert any(e["type"] == "selection:wait_stalled" for e in s.log.data["events"])
+    s.selection_flow.cancel_generation("test_end")
+    assert job.wait(30)
+
+
+def test_mesh_generator_crash_fails_fast_not_at_600s(tmp_path, fake):
+    rt, s, f = start(tmp_path, "SYN-G90-CRASH", mesh_timeout=600.0)
+    to_picking(f)
+    fake(mesh="crash")
+    t = time.monotonic()
+    f.pick_image("0")
+    wait_stage(f, timeout=60)
+    an = f.data["generation"]["afterNone"]
+    assert f.stage == "adjusting" and an["status"] == "failed" and time.monotonic() - t < 30     # 상한(600초)을 기다리지 않음
+    assert js_gen_note(f.view(), phrases()) == TEXT["mesh_unavailable"]
+
+
+def test_mesh_limit_counts_queue_wait(tmp_path, fake, monkeypatch):
+    # 앞 작업의 모델 재적재를 기다린 시간도 한도에 든다: 예약한 때가 한도보다 오래 전이면 생성기를 띄우지 않고 시간 초과
+    real = ng.NoneGenJob
+
+    class OldJob(real):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            if self.kind == "mesh":
+                self.queued_at -= 100.0
+    rt, s, f = start(tmp_path, "SYN-G90-QUEUE", mesh_timeout=30.0)
+    to_picking(f)
+    monkeypatch.setattr(ng, "NoneGenJob", OldJob)
+    n = len(calls(tmp_path))
+    f.pick_image("0")
+    wait_stage(f, timeout=60)
+    an = f.data["generation"]["afterNone"]
+    assert an["status"] == "timeout" and "시작 전" in an["error"] and an["timing"]["queuedS"] >= 100
+    assert len(calls(tmp_path)) == n                                                # 생성기를 띄우지 않음
+
+
+# CP24-2: 복사·sha256 확인이 된 때만 생성물로 확정
+def test_asset_copy_failure_is_not_confirmed(tmp_path, fake):
+    rt, s, f = start(tmp_path, "SYN-G90-COPY")
+    to_picking(f)
+    f.pick_image("0")
+    wait_stage(f)
+    gid = f.view()["candidates"][0]["id"]
+    Path(f._asset_paths[gid]).write_bytes(b"changed after showing")                 # 보여 준 GLB와 다른 바이트 → sha256 불일치
+    v = f.select(gid)
+    assert v["stage"] == "adjusting" and v["selection"]["none"] is True and v["selection"]["assetCopyFailed"] is True
+    assert v["selection"]["attemptedCandidateId"] == gid and v["formAsset"] is None and v["currentAsset"] is None
+    assert v["afterNone"]["assetCopyFailed"] is True and js_gen_note(v, phrases()) == TEXT["mesh_unavailable"]
+    f.finish()
+    d = valid(f)
+    assert d["form"]["asset"] is None and d["sources"]["form.type"] != "generated_chosen"
+    assert d["generation"]["assetCopyFailed"]["reason"] == "glb_sha256_mismatch"
+    fin = d["generation"]["pickConfirm"]["final"]
+    assert fin["complete"] is True and fin["pickedNotConfirmed"] is True and fin["reason"] == "asset_copy_failed"
+    assert not list(f.dir.glob("form-asset-*.glb"))
+    assert any(e["type"] == "selection:form_asset_copy_failed" for e in s.log.data["events"])
+
+
+# CP24-3: [다 고쳤어요] 전에 끝난 세션에도 final
+def test_unfinished_session_has_incomplete_final(tmp_path, fake):
+    fake(mesh="hang")
+    rt = Runtime(gcfg(tmp_path))
+    app = create_app(runtime=rt, warmup=False)
+    with TestClient(app) as c:
+        s = done_session(rt, "SYN-G90-STOP", T_SHAPE)
+        c.post(f"/api/sessions/{s.id}/candidates")
+        c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
+        wait_stage(s.selection_flow)
+        c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": "1"})
+        fin = sel_json(s.selection_flow)["generation"]["pickConfirm"]["final"]
+        assert fin["complete"] is False and fin["imagePicked"] is True and fin["pickedNotConfirmed"] is True
+        assert fin["reason"] == "session_stopped" and fin["state"]["stage"] == "generating" and fin["state"]["meshStatus"] == "running"
+        job = s.selection_flow._none_job
+    # 서버 종료(lifespan): 끝난 사유를 사건으로 남기고 생성은 끈다
+    assert job.wait(30)
+    pc = sel_json(s.selection_flow)["generation"]["pickConfirm"]
+    kinds_ = [e["kind"] for e in pc["events"]]
+    assert "session_closed" in kinds_ and pc["events"][kinds_.index("session_closed")]["reason"] == "server_shutdown"
+    assert pc["final"]["complete"] is False and pc["final"]["reason"] == "session_stopped"
+
+
+def test_finished_session_final_is_complete(tmp_path, fake):
+    rt, s, f = start(tmp_path, "SYN-G90-DONE")
+    to_picking(f)
+    f.pick_image("0")
+    wait_stage(f)
+    assert sel_json(f)["generation"]["pickConfirm"]["final"]["complete"] is False      # 후보 화면(아직 확정 전)
+    f.select(f.view()["candidates"][0]["id"])
+    f.finish()
+    f.note_session_closed("server_shutdown")                                          # 끝난 뒤의 종료는 아무것도 바꾸지 않음
+    pc = sel_json(f)["generation"]["pickConfirm"]
+    assert pc["final"]["complete"] is True and "session_closed" not in [e["kind"] for e in pc["events"]]
+
+
+# CP24-5: 빠진 시험
+def test_second_pick_after_mesh_retry_skip_accepted_and_recorded(tmp_path, fake, monkeypatch):
+    monkeypatch.setenv("FAKE_GEN3D_MESH_GATE_SEEDS", "0")
+    fake(delay=2.0)
+    rt = Runtime(gcfg(tmp_path, retry=True))
+    c = TestClient(create_app(runtime=rt, warmup=False))
+    s = done_session(rt, "SYN-G90-RETRY2", T_SHAPE)
+    c.post(f"/api/sessions/{s.id}/candidates")
+    c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
+    wait_stage(s.selection_flow)
+    c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": "0"})
+    wait_stage(s.selection_flow)
+    v = c.get(f"/api/sessions/{s.id}/selection").json()
+    assert v["stage"] == "picking" and v["meshRetry"]
+    pos = v["imagePick"]["images"][0]["position"]
+    v = c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": str(pos)}).json()
+    assert v["stage"] == "generating" and v["afterNone"]["phase"] == "mesh"
+    assert js_generating(v, phrases())["buttons"] == ["none-gen-skip"]
+    job = s.selection_flow._none_job
+    r = c.post(f"/api/sessions/{s.id}/selection/none-gen/skip")
+    assert r.status_code == 200 and r.json()["stage"] == "adjusting"
+    assert job.wait(30)
+    c.post(f"/api/sessions/{s.id}/adjust/finish")
+    pc = sel_json(s.selection_flow)["generation"]["pickConfirm"]
+    kinds_ = [e["kind"] for e in pc["events"]]
+    assert kinds_[:4] == ["image_picked", "mesh_result", "image_picked", "skip"]
+    assert pc["events"][3]["phase"] == "mesh" and pc["events"][3]["afterMeshRetry"] is True and pc["events"][3]["position"] == pos
+    assert pc["final"]["complete"] is True and pc["final"]["pickedNotConfirmed"] is True and pc["final"]["reason"] == "skipped_mesh"
+
+
+def test_form_changed_then_reverted_keeps_asset(tmp_path, fake):
+    rt, s, f = start(tmp_path, "SYN-G90-REVERT")
+    to_picking(f)
+    f.pick_image("0")
+    wait_stage(f)
+    gen = f.view()["candidates"][0]
+    f.select(gen["id"])
+    first = f.view()["current"]["items"]["form"]
+    f.adjust("form", next(x for x in f.item_values("form") if x != first))
+    assert f.view()["currentAsset"] is None                                         # 바꾼 동안은 그 형태가 보임
+    f.adjust("form", first)
+    assert f.view()["currentAsset"]["glbSha256"] == gen["asset"]["glbSha256"]      # 되돌리면 만든 물체
+    f.finish()
+    d = valid(f)
+    assert d["form"]["asset"]["glbSha256"] == gen["asset"]["glbSha256"] and d["sources"]["form.type"] == "generated_chosen"
+    assert (f.dir / d["form"]["asset"]["glb"]).is_file() and d["generation"]["assetDropped"] is None
+    assert d["generation"]["pickConfirm"]["final"]["pickedNotConfirmed"] is False
+
+
+def test_form_changed_and_kept_drops_asset_in_selection_file(tmp_path, fake):
+    rt, s, f = start(tmp_path, "SYN-G90-KEEPCHG")
+    to_picking(f)
+    f.pick_image("0")
+    wait_stage(f)
+    f.select(f.view()["candidates"][0]["id"])
+    first = f.view()["current"]["items"]["form"]
+    f.adjust("form", next(x for x in f.item_values("form") if x != first))
+    f.finish()
+    d = valid(f)                                                                    # Unity가 읽는 selection.json
+    assert d["form"]["asset"] is None and d["sources"]["form.type"] != "generated_chosen"
+    assert "edited" in (d["sources"]["form.type"], d["sources"]["form.base"])     # 참여자가 바꾼 형태가 그려짐
+    assert d["generation"]["assetDropped"]["reason"] == "form_edited"
+    assert d["generation"]["pickConfirm"]["final"]["reason"] == "form_edited"
+
+
+def test_polling_during_mesh_does_not_cancel(tmp_path, fake):
+    fake(delay=2.0)
+    rt = Runtime(gcfg(tmp_path))
+    c = TestClient(create_app(runtime=rt, warmup=False))
+    s = done_session(rt, "SYN-G90-POLL", T_SHAPE)
+    c.post(f"/api/sessions/{s.id}/candidates")
+    c.post(f"/api/sessions/{s.id}/selection", json={"candidateId": "none"})
+    wait_stage(s.selection_flow)
+    c.post(f"/api/sessions/{s.id}/selection/image-pick", json={"choice": "0"})
+    job = s.selection_flow._none_job
+    for _ in range(8):                                                              # 새로 고침·화면 조회
+        v = c.get(f"/api/sessions/{s.id}/selection").json()
+        assert v["stage"] in ("generating", "selecting")
+        c.get("/api/selection/config")
+        time.sleep(0.1)
+    assert not job.cancel_ev.is_set()
+    wait_stage(s.selection_flow)
+    v = c.get(f"/api/sessions/{s.id}/selection").json()
+    assert v["stage"] == "selecting" and v["candidates"][0]["afterNone"] is True

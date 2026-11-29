@@ -80,7 +80,8 @@ def test_configs_experiment_on_and_eval_config_kept():
     from dataclasses import replace
     # G85(2026-11-29)는 experiment에서만 켬 — G82 재현용 설정은 G85 두 키만 꺼진 채로 나머지가 같다
     assert t.gen3d.on_none_llm_rewrite is False and t.gen3d.on_none_mesh_retry is False
-    assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=False, on_none_mesh_retry=False)
+    # G90: 메시 단계 한도 600은 experiment에서만(재현용 설정은 180 그대로)
+    assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=False, on_none_mesh_retry=False, on_none_mesh_timeout_s=180.0)
     assert t.mapping == e.mapping and t.interview == e.interview and t.llm == e.llm
     assert t.selection == replace(e.selection, protocol="selection_protocol.v0.12.json")
 

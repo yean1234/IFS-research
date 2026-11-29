@@ -61,9 +61,12 @@ def test_experiment_config_is_bridge_plus_v4_plus_backbone_values():
     # G75: 그 생성에서 참고 그림을 먼저 고름(on_none_image_pick, 회차 2, 단계별 한도 180초)
     # G83: [맞는 게 없어요] 뒤 규칙에 중심 형태 명사가 없으면 LLM 형태 이름(G82, on_none_llm_shape, 한도 20초·seed 0)
     # G85(2026-11-29): 규칙 → G82 → LLM 다시 쓰기·중립 형태(on_none_llm_rewrite, 한도 25초·seed 0), 메시 관문 뒤 남은 그림으로 한 번
+    # G90(2026-11-29, 연구 책임자 결정): 고른 그림으로 물체를 만드는 단계의 한도 180 → 600(안전 상한으로만)
     assert exp.gen3d.enabled is False and exp.gen3d == replace(v4.gen3d, on_none=True, on_none_image_pick=True,
                                                                on_none_llm_shape=True, on_none_llm_rewrite=True,
-                                                               on_none_llm_rewrite_timeout_s=25.0, on_none_mesh_retry=True)
+                                                               on_none_llm_rewrite_timeout_s=25.0, on_none_mesh_retry=True,
+                                                               on_none_mesh_timeout_s=600.0)
+    assert v4.gen3d.on_none_mesh_timeout_s == 180.0 and exp.gen3d.on_none_image_timeout_s == 180.0
     assert exp.gen3d.on_none_llm_rewrite_seed == 0 and v4.gen3d.on_none_llm_rewrite is False and v4.gen3d.on_none_mesh_retry is False
     assert exp.gen3d.on_none_llm_shape_timeout_s == 20.0 and exp.gen3d.on_none_llm_shape_seed == 0
     assert v4.gen3d.on_none_llm_shape is False

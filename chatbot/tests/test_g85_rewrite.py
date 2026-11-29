@@ -276,7 +276,8 @@ def test_configs_g85_only_in_test_config():
         assert e.selection.protocol == "selection_protocol.v0.15.json" and e.gen3d.on_none_llm_shape   # G90: 0.15 = 0.14 + 문구 세 개
     assert t.gen3d.on_none_llm_rewrite is True and t.gen3d.on_none_mesh_retry is True
     assert t.selection.protocol == "selection_protocol.v0.14.json"
-    assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=True, on_none_mesh_retry=True, on_none_llm_rewrite_timeout_s=25.0)
+    assert t.gen3d == replace(e.gen3d, on_none_llm_rewrite=True, on_none_mesh_retry=True, on_none_llm_rewrite_timeout_s=25.0,
+                              on_none_mesh_timeout_s=180.0)        # G90: 메시 단계 한도 600은 experiment에서만
     assert t.selection == replace(e.selection, protocol="selection_protocol.v0.14.json")
     assert t.mapping == e.mapping and t.interview == e.interview and t.llm == e.llm
 
