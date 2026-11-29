@@ -1,0 +1,16 @@
+{
+  "D": {
+    "sessionId": "SYN-G88-D-1",
+    "kind": "사전 물체",
+    "text": "회색 공이 하나 있어요.",
+    "currentAsset": false,
+    "previewMode": "webgl"
+  },
+  "G": {
+    "sessionId": "SYN-G88-G-1",
+    "kind": "생성 물체",
+    "text": "조약돌이 하나 있어요.",
+    "currentAsset": true,
+    "previewMode": "webgl"
+  }
+}

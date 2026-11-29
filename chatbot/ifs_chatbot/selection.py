@@ -126,6 +126,12 @@ class SelectionInvalid(SelectionError):
     """값·항목이 표에 없음(API 422)."""
 
 
+class SelectionSuperseded(SelectionError):
+    """CP23-2: 나중에 연 화면(client)이 조절을 이어받아 이 화면의 조절 요청을 받지 않음(API 409, detail.code adjust_superseded).
+    화면은 이 경우 알림 없이 서버 상태를 다시 읽기만 한다. 글은 서버 기록·연구자용이다."""
+    code = "adjust_superseded"
+
+
 # ── 고정 문구 ───────────────────────────────────────────────────────────────
 class SelectionProtocol:
     def __init__(self, name: str = "selection_protocol.v0.json"):
@@ -243,6 +249,8 @@ def ui_config(protocol: SelectionProtocol, table: dict, preview_info: dict, enab
             entry["ring"] = {"hueSteps": it["hueSteps"], "saturationSteps": list(it["saturationSteps"])}
         else:
             entry["values"] = list(it["values"])
+            if it["kind"] == "step":
+                entry["key"] = it["key"]     # G88: 화면이 미리보기를 먼저 바꿀 덮어쓰기 키(서버 _validate와 같은 {key: 단계 값})
         adjust.append(entry)
     pm = protocol.data["premeasure"]
     return {
@@ -289,6 +297,9 @@ class SelectionFlow:
         self.cands: dict | None = None
         self.data: dict | None = None
         self.current: dict = {}          # 지금 미리보기에 얹는 덮어쓰기(평평한 객체)
+        self._adjust_seq: dict[str, int] = {}   # G88: 화면(client)별 마지막으로 받은 조절 순번(기록하지 않음)
+        self._adjust_client: str | None = None  # CP23-2: 지금 조절을 받는 화면(마지막으로 받아들인 client)
+        self._retired_clients: set[str] = set()  # 그 앞의 화면들(요청을 거부)
         self.premeasure: dict | None = None
         self._preview_alerted = False
         # 이 세션이 지금 쓰는 미리보기 방식(서버 기본에서 시작해 브라우저·플레이어 실패 때 webgl → image → none으로 내려감)
@@ -1719,14 +1730,35 @@ class SelectionFlow:
             raise SelectionInvalid(f"{item}: 정해진 단계 밖의 값입니다: {value!r} (가능: {it['values']})")
         return {it["key"]: float(step)}
 
-    def adjust(self, item: str, value) -> dict:
+    def adjust(self, item: str, value, press: dict | None = None) -> dict:
+        """조절 한 걸음(값 하나로 바꿈) = 사건 하나. press(G88, 선택): 화면이 단계 단추를 한 번 누르는 동안 나온 걸음에 붙이는
+        holdId(누름 묶음)·holdStep(0 = 누른 순간, 1… = 길게 눌러 반복된 걸음)과 순번 seq·client. 같은 client의 지난 seq 이하는
+        기록하지 않고 거부한다(SelectionError → 409). 횟수(count)는 전처럼 걸음 수이고, 반복 걸음 수는 repeatSteps에 따로 센다.
+        CP23-2: 세션에서 조절 요청을 보낸 마지막 client만 유효하다. 새 client의 첫 요청이 받아들여지면 그 client로 넘어가고, 그 앞의
+        client(다른 탭·새로 고치기 전 화면)가 보낸 요청은 409로 거부하고 기록하지 않는다. client 없이 보낸 요청은 전처럼 받는다.
+        press의 inputMode·holdDelayMs·holdIntervalMs(CP23-7)는 adjustments.inputMode·holdTiming에 한 번 적는다."""
+        press = press or {}
         with self.lock:
             self._require("adjusting")
             off = self.unavailable_items()
             if item in off:
                 raise SelectionError(f"이 미리보기 방식({self.preview_mode})에서는 '{item}' 항목이 화면에 반영되지 않아 "
                                      f"꺼 두었습니다({off[item]}, G22).")
+            seq, client = press.get("seq"), press.get("client")
+            if client and client != self._adjust_client and client in self._retired_clients:
+                raise SelectionSuperseded("이 화면보다 나중에 연 화면에서 조절하고 있어 이 화면의 조절은 기록하지 않았습니다.")
+            if seq is not None and client:
+                last = self._adjust_seq.get(client)
+                if last is not None and seq <= last:
+                    raise SelectionError(f"이미 받은 조절 요청보다 앞선 순번입니다(받은 {last}, 이번 {seq}). 기록하지 않았습니다(G88).")
             keys = self._validate(item, value)
+            if client and client != self._adjust_client:
+                if self._adjust_client:
+                    self._retired_clients.add(self._adjust_client)
+                self._adjust_client = client
+            if seq is not None and client:
+                self._adjust_seq[client] = seq
+            self._note_input_mode(press)
             before = self._item_value(item, effective_params(self.spec, self.defaults, self.current))
             self.current.update(keys)
             params = effective_params(self.spec, self.defaults, self.current)
@@ -1740,14 +1772,31 @@ class SelectionFlow:
                 event["formSlots"] = self._form_slots(params)
             if self.ring is not None and item == "color":
                 event["input"] = copy.deepcopy(value)       # G79: 고리({hueStep…})·견본 id·"said" 가운데 무엇으로 바꿨는지
+            hold_step = press.get("holdStep")
+            if press.get("holdId"):
+                event["holdId"] = press["holdId"]           # G88: 같은 누름(길게 누른 묶음)에서 나온 걸음은 같은 id
+                event["holdStep"] = int(hold_step or 0)
             ev.append(event)
             summ = self.data["adjustments"]["items"].setdefault(item, {"count": 0, "first": before, "last": before,
                                                                        "firstAt": at, "lastAt": at})
             summ["count"] += 1
+            if press.get("holdId") and hold_step:
+                summ["repeatSteps"] = summ.get("repeatSteps", 0) + 1   # G88: 그 가운데 길게 눌러 반복된 걸음 수(누른 횟수 = count − repeatSteps)
             summ["last"], summ["lastAt"] = after, at
             self.data["colorChanged"] = self._color_changed()
             self._save()
             return self.view()
+
+    def _note_input_mode(self, ui: dict | None) -> None:
+        """CP23-7: 이 세션의 조절 화면이 누르는 순간 바뀌고 길게 누르면 반복하는 방식(G88)이었음을 한 번 적는다(옛 세션에는 없음)."""
+        if not ui or not ui.get("inputMode") or self.data is None:
+            return
+        adj = self.data["adjustments"]
+        if "inputMode" in adj:
+            return
+        adj["inputMode"] = ui["inputMode"]
+        if ui.get("holdDelayMs") is not None and ui.get("holdIntervalMs") is not None:
+            adj["holdTiming"] = {"delayMs": int(ui["holdDelayMs"]), "intervalMs": int(ui["holdIntervalMs"])}
 
     def _form_slots(self, params: dict) -> dict:
         base = params.get("form.base", "none")
@@ -1913,9 +1962,11 @@ class SelectionFlow:
                          "adjustCount": summ["count"] if summ else 0}
         return out
 
-    def finish(self) -> dict:
+    def finish(self, ui: dict | None = None) -> dict:
+        """ui(G88 CP23-7, 선택): 조절 화면의 입력 방식(inputMode·holdDelayMs·holdIntervalMs). 아직 적지 않았으면 적는다."""
         with self.lock:
             self._require("adjusting")
+            self._note_input_mode(ui)
             self.data["adjustments"]["finishedAt"] = now_iso()
             if self.gen3d:
                 self._drop_asset_if_form_edited()

@@ -1,0 +1,1862 @@
+{
+ "note": "시간은 누른 순간(pointerdown/keydown/touchstart) 기준 ms. firstPreviewMs = 미리보기에 다른 덮어쓰기가 처음 얹히고 다음 iframe 프레임이 돈 때. 헤드리스 Chrome 1280px, 포트 8011, 합성 세션 2개.",
+ "rows": [
+  {
+   "case": "D",
+   "test": "size +",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 94,
+    "finalPreviewMs": 94,
+    "visibleSteps": 9,
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 76,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     741,
+     741,
+     741,
+     741,
+     741,
+     741,
+     741
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     55
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "width +",
+   "before": {
+    "releaseMs": 63,
+    "firstPreviewMs": 75,
+    "finalPreviewMs": 75,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 8,
+    "stepTimesMs": [
+     8,
+     734,
+     734,
+     734,
+     734,
+     734,
+     734,
+     734
+    ],
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "height +",
+   "before": {
+    "releaseMs": 76,
+    "firstPreviewMs": 91,
+    "finalPreviewMs": 91,
+    "visibleSteps": 9,
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     50
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 79,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     786,
+     786,
+     786,
+     786,
+     786,
+     786,
+     786
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     50
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "depth +",
+   "before": {
+    "releaseMs": 61,
+    "firstPreviewMs": 75,
+    "finalPreviewMs": 75,
+    "visibleSteps": 9,
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     53
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 76,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     781,
+     781,
+     781,
+     781,
+     781,
+     781,
+     781
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     50
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "brightness +",
+   "before": {
+    "releaseMs": 62,
+    "firstPreviewMs": 127,
+    "finalPreviewMs": 127,
+    "visibleSteps": 9,
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "brightness": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     734,
+     734,
+     734,
+     734,
+     734,
+     734,
+     734
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "brightness": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     52
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "opacity −",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 138,
+    "finalPreviewMs": 138,
+    "visibleSteps": 9,
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "opacity": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 5,
+    "finalPreviewMs": 5,
+    "stepTimesMs": [
+     5,
+     731,
+     731,
+     731,
+     731,
+     731,
+     731,
+     731
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "opacity": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "texture +",
+   "before": {
+    "releaseMs": 63,
+    "firstPreviewMs": 130,
+    "finalPreviewMs": 130,
+    "visibleSteps": 9,
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "texture": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     50
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 79,
+    "firstPreviewMs": 5,
+    "finalPreviewMs": 5,
+    "stepTimesMs": [
+     5,
+     738,
+     738,
+     738,
+     738,
+     738,
+     738,
+     738
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "texture": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "color ring →",
+   "before": {
+    "releaseMs": 36,
+    "firstPreviewMs": 14,
+    "finalPreviewMs": 14,
+    "visibleSteps": 9,
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "color": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     53
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 48,
+    "firstPreviewMs": 14,
+    "finalPreviewMs": 14,
+    "stepTimesMs": [
+     14,
+     665,
+     665,
+     665,
+     665,
+     665,
+     665,
+     665
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "color": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     51
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "motion",
+   "before": {
+    "releaseMs": 76,
+    "firstPreviewMs": 90,
+    "finalPreviewMs": 90,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "motion": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 76,
+    "firstPreviewMs": 90,
+    "finalPreviewMs": 90,
+    "stepTimesMs": [
+     90,
+     785,
+     785,
+     785,
+     785,
+     785,
+     785,
+     785
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "motion": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "brightness 4× quick",
+   "before": {
+    "releaseMs": 61,
+    "firstPreviewMs": 73,
+    "finalPreviewMs": 446,
+    "visibleSteps": 36,
+    "serverMs": [
+     4,
+     5,
+     5,
+     5
+    ],
+    "records": {
+     "brightness": 4
+    },
+    "fullRedraws": 4,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 40,
+     "capture": 36,
+     "setFormAsset": 0,
+     "setFrozen": 8
+    }
+   },
+   "after": {
+    "releaseMs": 62,
+    "firstPreviewMs": 7,
+    "finalPreviewMs": 426,
+    "stepTimesMs": [
+     7,
+     145,
+     285,
+     426,
+     1088,
+     1088,
+     1088,
+     1088
+    ],
+    "serverMs": [
+     8,
+     6,
+     5,
+     6
+    ],
+    "records": {
+     "brightness": 4
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     55
+    ],
+    "unityCalls": {
+     "applyOverrides": 13,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "size hold (mouse 1.5 s)",
+   "before": {
+    "releaseMs": 1892,
+    "firstPreviewMs": 1961,
+    "finalPreviewMs": 1961,
+    "visibleSteps": 9,
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     52
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1886,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 1075,
+    "stepTimesMs": [
+     8,
+     410,
+     574,
+     737,
+     908,
+     1075,
+     1775,
+     1775
+    ],
+    "serverMs": [
+     8,
+     6,
+     5,
+     5,
+     5,
+     5
+    ],
+    "records": {
+     "size": 6
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 15,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "width hold (Space 1.5 s)",
+   "before": {
+    "releaseMs": 1501,
+    "firstPreviewMs": 1563,
+    "finalPreviewMs": 1563,
+    "visibleSteps": 9,
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1511,
+    "firstPreviewMs": 5,
+    "finalPreviewMs": 905,
+    "stepTimesMs": [
+     5,
+     407,
+     570,
+     737,
+     905,
+     1556,
+     1556,
+     1556
+    ],
+    "serverMs": [
+     6,
+     6,
+     5,
+     5,
+     4
+    ],
+    "records": {
+     "width": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "height hold (Enter 1.0 s)",
+   "before": {
+    "releaseMs": 1028,
+    "firstPreviewMs": 62,
+    "finalPreviewMs": 62,
+    "visibleSteps": 9,
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1012,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 907,
+    "stepTimesMs": [
+     6,
+     409,
+     573,
+     740,
+     907,
+     1557,
+     1557,
+     1557
+    ],
+    "serverMs": [
+     6,
+     6,
+     5,
+     5,
+     4
+    ],
+    "records": {
+     "height": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "depth hold (touch 1.2 s)",
+   "before": {
+    "releaseMs": 1216,
+    "firstPreviewMs": 1295,
+    "finalPreviewMs": 1295,
+    "visibleSteps": 9,
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1229,
+    "firstPreviewMs": 25,
+    "finalPreviewMs": 917,
+    "stepTimesMs": [
+     25,
+     425,
+     591,
+     750,
+     917,
+     1723,
+     1723,
+     1723
+    ],
+    "serverMs": [
+     105,
+     5,
+     5,
+     6,
+     5
+    ],
+    "records": {
+     "depth": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 0,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "form",
+   "before": {
+    "releaseMs": 62,
+    "firstPreviewMs": 74,
+    "finalPreviewMs": 74,
+    "visibleSteps": 1,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 0,
+     "setFrozen": 0
+    }
+   },
+   "after": {
+    "releaseMs": 76,
+    "firstPreviewMs": 88,
+    "finalPreviewMs": 88,
+    "stepTimesMs": [
+     88
+    ],
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 0,
+     "setFrozen": 0
+    }
+   }
+  },
+  {
+   "case": "D",
+   "test": "form back",
+   "before": {
+    "releaseMs": 63,
+    "firstPreviewMs": 75,
+    "finalPreviewMs": 75,
+    "visibleSteps": 1,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 0,
+     "setFrozen": 0
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 91,
+    "finalPreviewMs": 91,
+    "stepTimesMs": [
+     91
+    ],
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 0,
+     "setFrozen": 0
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "size +",
+   "before": {
+    "releaseMs": 62,
+    "firstPreviewMs": 77,
+    "finalPreviewMs": 77,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     69
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 7,
+    "finalPreviewMs": 7,
+    "stepTimesMs": [
+     7,
+     743,
+     743,
+     743,
+     743,
+     743,
+     743,
+     743
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     58
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "width +",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 90,
+    "finalPreviewMs": 90,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     62
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 76,
+    "firstPreviewMs": 7,
+    "finalPreviewMs": 7,
+    "stepTimesMs": [
+     7,
+     746,
+     746,
+     746,
+     746,
+     746,
+     746,
+     746
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     62
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "height +",
+   "before": {
+    "releaseMs": 63,
+    "firstPreviewMs": 76,
+    "finalPreviewMs": 76,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     60
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 78,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     750,
+     750,
+     750,
+     750,
+     750,
+     750,
+     750
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     66
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "depth +",
+   "before": {
+    "releaseMs": 63,
+    "firstPreviewMs": 78,
+    "finalPreviewMs": 78,
+    "visibleSteps": 9,
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     66
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 78,
+    "firstPreviewMs": 7,
+    "finalPreviewMs": 7,
+    "stepTimesMs": [
+     7,
+     796,
+     796,
+     796,
+     796,
+     796,
+     796,
+     796
+    ],
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "brightness +",
+   "before": {
+    "releaseMs": 61,
+    "firstPreviewMs": 79,
+    "finalPreviewMs": 79,
+    "visibleSteps": 9,
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "brightness": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     63
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 6,
+    "stepTimesMs": [
+     6,
+     748,
+     748,
+     748,
+     748,
+     748,
+     748,
+     748
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "brightness": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "opacity −",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 91,
+    "finalPreviewMs": 91,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "opacity": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 8,
+    "stepTimesMs": [
+     8,
+     752,
+     752,
+     752,
+     752,
+     752,
+     752,
+     752
+    ],
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "opacity": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     66
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "texture +",
+   "before": {
+    "releaseMs": 62,
+    "firstPreviewMs": 76,
+    "finalPreviewMs": 76,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "texture": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 77,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 8,
+    "stepTimesMs": [
+     8,
+     755,
+     755,
+     755,
+     755,
+     755,
+     755,
+     755
+    ],
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "texture": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     68
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "color ring →",
+   "before": {
+    "releaseMs": 45,
+    "firstPreviewMs": 15,
+    "finalPreviewMs": 15,
+    "visibleSteps": 9,
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "color": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     66
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 51,
+    "firstPreviewMs": 15,
+    "finalPreviewMs": 15,
+    "stepTimesMs": [
+     15,
+     673,
+     673,
+     673,
+     673,
+     673,
+     673,
+     673
+    ],
+    "serverMs": [
+     7
+    ],
+    "records": {
+     "color": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     59
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "motion",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 91,
+    "finalPreviewMs": 91,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "motion": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 63,
+    "firstPreviewMs": 81,
+    "finalPreviewMs": 81,
+    "stepTimesMs": [
+     81,
+     739,
+     739,
+     739,
+     739,
+     739,
+     739,
+     739
+    ],
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "motion": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     60
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "brightness 4× quick",
+   "before": {
+    "releaseMs": 62,
+    "firstPreviewMs": 76,
+    "finalPreviewMs": 494,
+    "visibleSteps": 36,
+    "serverMs": [
+     5,
+     7,
+     9,
+     5
+    ],
+    "records": {
+     "brightness": 4
+    },
+    "fullRedraws": 4,
+    "slotReplaced": true,
+    "longTasksMs": [
+     69,
+     63,
+     61,
+     60
+    ],
+    "unityCalls": {
+     "applyOverrides": 40,
+     "capture": 36,
+     "setFormAsset": 8,
+     "setFrozen": 8
+    }
+   },
+   "after": {
+    "releaseMs": 62,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 430,
+    "stepTimesMs": [
+     8,
+     150,
+     291,
+     430,
+     1098,
+     1098,
+     1098,
+     1098
+    ],
+    "serverMs": [
+     8,
+     9,
+     9,
+     7
+    ],
+    "records": {
+     "brightness": 4
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     62
+    ],
+    "unityCalls": {
+     "applyOverrides": 13,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "size hold (mouse 1.5 s)",
+   "before": {
+    "releaseMs": 1903,
+    "firstPreviewMs": 1920,
+    "finalPreviewMs": 1920,
+    "visibleSteps": 9,
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "size": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     71
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1885,
+    "firstPreviewMs": 8,
+    "finalPreviewMs": 744,
+    "stepTimesMs": [
+     8,
+     411,
+     575,
+     744,
+     1410,
+     1410,
+     1410,
+     1410
+    ],
+    "serverMs": [
+     8,
+     7,
+     6,
+     6
+    ],
+    "records": {
+     "size": 4
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     65
+    ],
+    "unityCalls": {
+     "applyOverrides": 13,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "width hold (Space 1.5 s)",
+   "before": {
+    "releaseMs": 1505,
+    "firstPreviewMs": 1519,
+    "finalPreviewMs": 1519,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "width": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     62
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1510,
+    "firstPreviewMs": 7,
+    "finalPreviewMs": 910,
+    "stepTimesMs": [
+     7,
+     409,
+     573,
+     740,
+     910,
+     1575,
+     1575,
+     1575
+    ],
+    "serverMs": [
+     7,
+     7,
+     6,
+     6,
+     6
+    ],
+    "records": {
+     "width": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     65
+    ],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "height hold (Enter 1.0 s)",
+   "before": {
+    "releaseMs": 1010,
+    "firstPreviewMs": 14,
+    "finalPreviewMs": 14,
+    "visibleSteps": 9,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "height": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     63
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1016,
+    "firstPreviewMs": 6,
+    "finalPreviewMs": 909,
+    "stepTimesMs": [
+     6,
+     415,
+     581,
+     741,
+     909,
+     1581,
+     1581,
+     1581
+    ],
+    "serverMs": [
+     7,
+     6,
+     6,
+     7,
+     5
+    ],
+    "records": {
+     "height": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     71
+    ],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "depth hold (touch 1.2 s)",
+   "before": {
+    "releaseMs": 1218,
+    "firstPreviewMs": 1253,
+    "finalPreviewMs": 1253,
+    "visibleSteps": 9,
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "depth": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [
+     64
+    ],
+    "unityCalls": {
+     "applyOverrides": 10,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   },
+   "after": {
+    "releaseMs": 1226,
+    "firstPreviewMs": 26,
+    "finalPreviewMs": 918,
+    "stepTimesMs": [
+     26,
+     427,
+     593,
+     751,
+     918,
+     1744,
+     1744,
+     1744
+    ],
+    "serverMs": [
+     106,
+     7,
+     6,
+     7,
+     7
+    ],
+    "records": {
+     "depth": 5
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [
+     63
+    ],
+    "unityCalls": {
+     "applyOverrides": 14,
+     "capture": 9,
+     "setFormAsset": 2,
+     "setFrozen": 2
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "form",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 96,
+    "finalPreviewMs": 96,
+    "visibleSteps": 1,
+    "serverMs": [
+     9
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 1,
+     "setFrozen": 0
+    }
+   },
+   "after": {
+    "releaseMs": 62,
+    "firstPreviewMs": 80,
+    "finalPreviewMs": 80,
+    "stepTimesMs": [
+     80
+    ],
+    "serverMs": [
+     6
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 1,
+     "setFrozen": 0
+    }
+   }
+  },
+  {
+   "case": "G",
+   "test": "form back",
+   "before": {
+    "releaseMs": 77,
+    "firstPreviewMs": 100,
+    "finalPreviewMs": 100,
+    "visibleSteps": 1,
+    "serverMs": [
+     5
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 1,
+    "slotReplaced": true,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 1,
+     "setFrozen": 0
+    }
+   },
+   "after": {
+    "releaseMs": 78,
+    "firstPreviewMs": 105,
+    "finalPreviewMs": 105,
+    "stepTimesMs": [
+     105
+    ],
+    "serverMs": [
+     8
+    ],
+    "records": {
+     "form": 1
+    },
+    "fullRedraws": 0,
+    "slotReplaced": false,
+    "longTasksMs": [],
+    "unityCalls": {
+     "applyOverrides": 1,
+     "capture": 0,
+     "setFormAsset": 1,
+     "setFrozen": 0
+    }
+   }
+  }
+ ]
+}

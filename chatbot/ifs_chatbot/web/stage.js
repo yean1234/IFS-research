@@ -9,7 +9,24 @@
 
 (function () {
   const S = { cfg: null, view: null, sid: null, imgSeq: 0, busy: false, answers: {}, reported: new Set(),
-              drawnStage: null, focusKey: null, samples: new Map(), lastThumb: {} };
+              drawnStage: null, focusKey: null, samples: new Map(), lastThumb: {}, thumbGen: 0, formThumbs: null };
+
+  // G88: 조절 화면 바로 반영. 단계 단추(+/−)는 누르는 순간 화면의 값과 미리보기를 먼저 바꾸고(낙관적 갱신), 서버 기록은 뒤에서
+  // 한 줄(직렬 큐)로 보낸다. 큐가 비면 마지막 서버 응답을 기준으로 화면·미리보기를 맞춘다(서버가 거부하거나 다른 값이면 서버 값으로).
+  // 길게 누르면 HOLD_DELAY_MS 뒤 HOLD_INTERVAL_MS마다 한 걸음씩(포인터·터치·키보드 Enter/Space), 떼거나 범위 끝이면 멈춘다.
+  // 걸음마다 서버 사건 하나(전과 같음) + 누름 묶음 holdId·차례 holdStep(선택 필드). 순번 seq·client로 서버가 옛 요청을 거른다.
+  // 색·형태·움직임은 서버가 덮어쓰기를 정하므로(고리의 말한 자리 등) 응답을 받은 뒤 바꾸되, 화면 전체가 아니라 조절 칸만 다시 그리고
+  // 미리보기(iframe·메시)는 다시 적재하지 않는다. 형태 견본은 조절이 멈춘 뒤(THUMB_IDLE_MS)에만 다시 찍는다.
+  const HOLD_DELAY_MS = 400, HOLD_INTERVAL_MS = 160, THUMB_IDLE_MS = 600;
+  const token = () => {
+    const a = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return [...a].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10);
+  };
+  S.adj = { q: [], inflight: false, client: token(), seq: 0, presses: 0, holds: 0, stoppers: new Set(), server: null,
+            rebuild: false, closing: false, last: 0, waiters: [], unsynced: false, resyncTry: 0, errored: false, uiSent: false };
+  // CP23-7: 이 조절 방식(누르는 순간 + 길게 누르면 반복)을 쓴 세션이라고 서버 기록에 남길 값(adjustments.inputMode·holdTiming)
+  const INPUT_MODE = { inputMode: "press_repeat", holdDelayMs: HOLD_DELAY_MS, holdIntervalMs: HOLD_INTERVAL_MS };
 
   // G44 화면 표현 설정(기록과 무관).
   // 형태 버튼: 낱말·번호 대신 Unity가 그린 견본(지금 상태에서 형태만 바꾼 정지 그림). 글 요약(none)에서는 번호 그대로.
@@ -339,6 +356,9 @@
       return this.start().then(() => this.enqueue("견본 그리기", async () => {
         // 그사이 다른 값을 눌러 상태가 바뀌었으면 이 견본은 건너뜀(다음 그리기가 새 상태로 다시 부름 — 조절 응답을 늦추지 않게)
         if (canon(curNow()) !== forState) return;
+        // G88: 조절 중(누르고 있음·보낼 요청이 남음)이면 건너뜀. 이 작업은 한 번 시작하면 끝까지 화면을 붙잡으므로(50–75 ms) 조절이
+        // 멈춘 뒤 큐가 비었을 때 다시 부른다(reconcileAdjust → fillThumbs)
+        if (adjPending()) return;
         const cur = curNow();
         const wasFrozen = this.frozen;
         const win = this.frame && this.frame.contentWindow;
@@ -368,6 +388,29 @@
       this.enqueue("미리 보기", async () => { await this.setFrozen(false); await this.apply(target); }).catch(() => {});
     },
 
+    // G88: 조절 화면의 지금 값을 바로 얹는다(iframe·Unity는 그대로, 덮어쓰기만). 여러 번 불러도 큐에는 한 작업만 두고 그 작업이
+    // 돌 때 가장 마지막 값을 얹는다(길게 눌러 값이 빨리 바뀌어도 밀리지 않음). Unity 호출이 동기라 누른 사건 처리 안에서 끝나고
+    // 다음 프레임에 보인다. 생성 메시가 있으면 liveSlot과 같은 순서(덮어쓰기 → GLB → 덮어쓰기, G81)로, 같은 GLB면 다시 읽지 않는다.
+    live(overrides, asset) {
+      if (!this.started || this.failed) return;
+      this.liveWant = { ov: overrides || {}, asset: asset || null };
+      if (this.liveQueued) return;
+      this.liveQueued = true;
+      let assetErr = null;
+      this.started.then(() => this.enqueue("조절 미리보기", async () => {
+        this.liveQueued = false;
+        const { ov, asset: a } = this.liveWant;
+        await this.setFrozen(false);
+        if (a) await this.apply(ov);
+        try { await this.setAsset(a); }
+        catch (e) { if (e instanceof AssetError && a) { assetErr = e.message; return; } throw e; }
+        await this.apply(ov);
+        const slot = this.slot;
+        if (slot && slot.isConnected) slot.dataset.overrides = slot.dataset.applied = canon(ov);
+      })).then(() => { if (assetErr) this.assetFailed("current", assetErr); })
+        .catch(() => { this.liveQueued = false; });
+    },
+
     fail(reason) {
       if (this.failed) return;
       this.failed = reason;
@@ -386,7 +429,7 @@
       this.closeFrame();
       this.sid = null; this.started = null; this.failed = null; this.q = Promise.resolve();
       this.applied = null; this.frozen = null; this.caps.clear(); this.thumbCache.clear(); this.info = null; this.slot = null;
-      this.asset = ""; this.glbCache.clear();
+      this.asset = ""; this.glbCache.clear(); this.liveQueued = false; this.liveWant = null;
     },
   };
 
@@ -422,6 +465,316 @@
       S.view = await api("GET", `/api/sessions/${S.sid}/selection`);
       if (redraw) draw();
     } catch (e) { /* 단계가 꺼져 있음 */ }
+  }
+
+  // ── G88 조절: 직렬 큐 · 낙관적 갱신 · 서버 값으로 맞추기 ─────────────────────
+  // 조절 중인가(누르고 있음, 보낼 요청이 남음, 응답을 기다림). 색·형태·움직임 단추와 견본 그리기는 이때 기다린다(전의 S.busy와 같음).
+  function adjPending() { const A = S.adj; return A.holds > 0 || A.inflight || A.q.length > 0; }
+  function adjBusy() { return S.busy || adjPending() || S.adj.closing || S.adj.unsynced; }
+
+  // 조절이 ms 동안 없었고 큐가 비었으면 풀림(견본 다시 찍기용)
+  function adjustIdle(ms) {
+    return new Promise((resolve) => {
+      const check = () => {
+        const wait = ms - (performance.now() - S.adj.last);
+        if (!adjPending() && wait <= 0) resolve();
+        else setTimeout(check, Math.max(50, wait));
+      };
+      check();
+    });
+  }
+
+  // 큐가 비고 서버 값으로 맞춘 뒤 풀림([다 했어요] 전에)
+  function adjustDrained() {
+    if (!S.adj.inflight && !S.adj.q.length && !S.adj.server) return Promise.resolve();
+    return new Promise((resolve) => S.adj.waiters.push(resolve));
+  }
+
+  function enqueueAdjust(item, value, press, step) {
+    S.adj.q.push({ item, value, press: press || null, step: !!step });
+    S.adj.last = performance.now();
+    pumpAdjust();
+  }
+
+  // 한 번에 하나씩 보낸다(앞 응답을 받은 뒤 다음 요청). 순번 seq는 이 화면에서 1부터 — 서버가 지난 순번 이하를 거른다.
+  async function pumpAdjust() {
+    const A = S.adj;
+    if (A.inflight) return;
+    const job = A.q.shift();
+    if (!job) { reconcileAdjust(); return; }
+    A.inflight = true;
+    const body = { item: job.item, value: job.value, seq: ++A.seq, client: A.client };
+    if (job.press) Object.assign(body, job.press);
+    if (!A.uiSent) Object.assign(body, INPUT_MODE);
+    try {
+      A.server = await api("POST", `/api/sessions/${S.sid}/adjust`, body);
+      A.uiSent = true;
+      if (!job.step) A.rebuild = true;
+      if (Preview.mode() === "image") refreshImage();      // 정지 그림은 서버가 그리므로 응답마다 새로 받는다
+    } catch (e) {
+      // 거부·실패: 남은 요청(앞 값에 기대어 만든 것)은 버리고, 누르고 있던 것도 멈춘 뒤 서버 상태로 되돌린다.
+      // 다른 화면이 이어받아 거부된 경우(detail.code adjust_superseded)는 알리지 않고 다시 읽기만 한다(참여자 화면에 새 글자 없음)
+      A.q.length = 0;
+      stopAllHolds();
+      if (!isSuperseded(e)) toast(e.message);
+      A.rebuild = true;
+      A.errored = true;
+      A.server = await resyncOnce();
+      if (!A.server) restoreBase();                     // 다시 읽지 못함: 마지막으로 서버가 확인한 값으로 화면·미리보기를 되돌려 둠
+    } finally {
+      A.inflight = false;
+      A.last = performance.now();
+    }
+    pumpAdjust();
+  }
+
+  // 서버가 "다른 화면이 이어받음"으로 거부했는가(app.js api()는 객체 detail을 JSON 글로 던진다)
+  function isSuperseded(e) {
+    try { const d = JSON.parse(e && e.message); return !!d && d.code === "adjust_superseded"; } catch (_) { return false; }
+  }
+
+  // CP23-3: 서버 상태 다시 읽기. 실패하면 "맞추지 못함"으로 두고(조절·[다 했어요]를 받지 않음) 간격을 늘려 가며 다시 읽는다.
+  // 참여자 화면에 새 글자는 없다(처음 오류는 위의 toast로 이미 알림).
+  async function resyncOnce() {
+    const A = S.adj;
+    try {
+      const v = await api("GET", `/api/sessions/${S.sid}/selection`);
+      A.unsynced = false;
+      A.resyncTry = 0;
+      return v;
+    } catch (_) {
+      A.unsynced = true;
+      const wait = Math.min(5000, 1000 * 2 ** A.resyncTry++);
+      setTimeout(resyncLater, wait);
+      return null;
+    }
+  }
+
+  // 마지막으로 서버가 확인한 지금 값(서버 응답으로 맞출 때마다 적어 둠)과 거기로 되돌리기
+  function snapBase() {
+    const c = S.view && S.view.current;
+    S.adj.base = c ? { items: { ...c.items }, overrides: { ...(c.overrides || {}) } } : null;
+  }
+  function restoreBase() {
+    const b = S.adj.base, c = S.view && S.view.current;
+    if (!b || !c) return;
+    c.items = { ...b.items };
+    c.overrides = { ...b.overrides };
+    for (const it of S.cfg.adjustItems) if (it.kind === "step") patchStepRow(it.id);
+    previewCurrent();
+  }
+
+  async function resyncLater() {
+    const A = S.adj;
+    if (!A.unsynced) return;
+    if (A.inflight) { setTimeout(resyncLater, 1000); return; }
+    const v = await resyncOnce();
+    if (v) { A.server = v; A.rebuild = true; A.errored = true; pumpAdjust(); }
+  }
+
+  // 큐가 비었고 누르고 있지 않을 때: 마지막 서버 응답이 기준. 단계 칸만 바뀌었으면 그 자리만 고치고, 색·형태·움직임이나 오류 뒤에는
+  // 조절 칸을 다시 그린다(미리보기 자리·iframe은 그대로). 미리보기는 서버 값과 다르면 서버 값으로 되돌린다.
+  function reconcileAdjust() {
+    const A = S.adj;
+    if (A.inflight || A.q.length || A.holds > 0) return;
+    const v = A.server;
+    A.server = null;
+    if (v) {
+      if (v.stage !== "adjusting" || !S.view || S.view.stage !== "adjusting") { S.view = v; A.rebuild = false; draw(); }
+      else {
+        S.view = v;
+        snapBase();
+        const box = $("#stage");
+        if (A.rebuild) { A.rebuild = false; rebuildPanel(box); }
+        else for (const it of S.cfg.adjustItems) if (it.kind === "step") patchStepRow(it.id);
+        patchNotes(box);
+        previewCurrent();
+        if (A.errored && Preview.mode() === "image") refreshImage();   // CP23-4: 되돌릴 때 정지 그림도 서버 상태로 다시 받음
+        if (S.formThumbs && S.formThumbs.opts.isConnected) fillThumbs(S.formThumbs.item, S.formThumbs.opts, S.formThumbs.imgs);
+        if (typeof refreshResearcher === "function") refreshResearcher();
+      }
+    }
+    A.errored = false;
+    const ws = A.waiters.splice(0);
+    ws.forEach((f) => f());
+  }
+
+  // 지금 S.view의 값을 미리보기에(webgl: 덮어쓰기만 얹음, none: 요약 글). image는 서버 응답마다 refreshImage.
+  function previewCurrent() {
+    const v = S.view;
+    const m = Preview.mode();
+    if (m === "webgl") WebGL.live(v.current && v.current.overrides, v.currentAsset || null);
+    else if (m === "none") {
+      const ul = document.querySelector("#stage .adjust-preview .preview.text ul");
+      if (ul) ul.replaceChildren(...((v.current && v.current.summary) || []).map((s) => el("li", {}, s)));
+    }
+  }
+
+  function refreshImage() {
+    const img = document.querySelector('#stage .adjust-preview img[data-target="current"]');
+    if (img) img.src = `/api/sessions/${S.sid}/preview/current.png?v=${++S.imgSeq}`;
+  }
+
+  function stopAllHolds() { [...S.adj.stoppers].forEach((f) => f()); }
+  // CP23-1: 창이 초점을 잃거나 문서가 숨으면(탭 전환·창 최소화) 누르기를 멈춤 — 떼는 사건을 받지 못할 수 있으므로
+  window.addEventListener("blur", stopAllHolds);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") stopAllHolds(); });
+
+  // 단계 한 걸음: 화면의 값·덮어쓰기를 먼저 바꾸고 미리보기에 바로 얹은 뒤 서버에 보낸다. 범위 끝이면 false(보내지 않음).
+  function doStep(it, dir, press) {
+    const v = S.view;
+    if (!v || v.stage !== "adjusting" || !v.current || S.adj.closing || S.busy || S.adj.unsynced) return false;
+    if ((v.unavailableItems || {})[it.id]) return false;
+    const now = v.current.items[it.id];
+    const vals = it.values;
+    const nv = dir > 0 ? vals.find((x) => x > now + 1e-9) : [...vals].reverse().find((x) => x < now - 1e-9);
+    if (nv === undefined) return false;
+    v.current.items = { ...v.current.items, [it.id]: nv };
+    if (it.key) v.current.overrides = { ...(v.current.overrides || {}), [it.key]: nv };   // 서버 _validate와 같은 {key: 단계 값}
+    patchStepRow(it.id);
+    if (it.key) previewCurrent();
+    enqueueAdjust(it.id, nv, press, true);
+    return true;
+  }
+
+  // 단계 칸(눈금·−/+ 꺼짐)을 지금 값으로. 끝에 닿아 꺼진 단추에 초점이 있으면 반대쪽 단추로 옮긴다.
+  function patchStepRow(item) {
+    const row = document.querySelector(`#stage .adjust-row[data-item="${CSS.escape(item)}"]`);
+    const it = S.cfg.adjustItems.find((x) => x.id === item);
+    if (!row || !it || !S.view.current) return;
+    const st = stepState(it, S.view.current.items[item]);
+    const minus = row.querySelector(`[data-fkey="step:${item}:-"]`), plus = row.querySelector(`[data-fkey="step:${item}:+"]`);
+    const meter = row.querySelector(".meter");
+    if (!minus || !plus || !meter) return;
+    const off = !!(S.view.unavailableItems || {})[item];
+    const focused = document.activeElement;
+    minus.disabled = off || st.lower === undefined;
+    plus.disabled = off || st.upper === undefined;
+    if (focused === minus && minus.disabled && !plus.disabled) plus.focus({ preventScroll: true });
+    if (focused === plus && plus.disabled && !minus.disabled) minus.focus({ preventScroll: true });
+    meter.setAttribute("aria-valuenow", String(st.pos));
+    meter.setAttribute("aria-valuetext", st.text);
+    [...meter.children].forEach((x, k) => { x.className = st.cls(k); });
+  }
+
+  // G77 근거 줄: 서버 응답(llmFill.items)과 같게 — 값을 바꾸면 사라지고, 그 값으로 돌아오면 다시 보인다
+  function patchNotes(box) {
+    const items = (S.view.llmFill && S.view.llmFill.items) || {};
+    box.querySelectorAll(".adjust-row").forEach((row) => {
+      const id = row.dataset.item;
+      const note = row.querySelector(".llm-fill-note");
+      const lf = items[id];
+      if (lf && !note) row.append(el("small", { class: "llm-fill-note", "data-llm-fill": id }, lf.text));
+      else if (lf && note && note.textContent !== lf.text) note.textContent = lf.text;
+      else if (!lf && note) note.remove();
+    });
+  }
+
+  // 색·형태·움직임: 조절 중이면 기다리지 않고 무시(전과 같이 앞 요청이 끝나기 전 누름은 받지 않음), 아니면 큐로 보낸다.
+  function sendOther(item, value, btn) {
+    if (adjBusy()) return;
+    if (btn) {
+      btn.classList.add("is-pending");
+      btn.setAttribute("aria-disabled", "true");
+      if (btn.dataset.fkey) S.focusKey = btn.dataset.fkey;
+    }
+    enqueueAdjust(item, value, null, false);
+  }
+
+  // 조절 칸만 다시 그린다(미리보기 자리와 iframe은 그대로). 초점은 같은 자리(data-fkey)로.
+  function rebuildPanel(box) {
+    const old = box.querySelector(".adjust-panel");
+    if (!old) { draw(); return; }
+    const ae = document.activeElement;
+    const fkey = S.focusKey || (ae && box.contains(ae) && ae.dataset ? ae.dataset.fkey : null) || null;
+    S.focusKey = null;
+    old.replaceWith(adjustPanel(S.view));
+    if (fkey) restoreFocus(box, fkey);
+  }
+
+  // 단계 단추: 누르는 순간 한 걸음, HOLD_DELAY_MS 뒤부터 HOLD_INTERVAL_MS마다 한 걸음. 떼면(포인터·터치 up/cancel, 키 up, 초점 잃음)
+  // 또는 범위 끝이면 멈춘다. 한 번 누름의 걸음에는 같은 holdId. 키보드는 Enter/Space(자동 반복 keydown은 쓰지 않고 이 타이머로).
+  // 낭독기 등이 보내는 click(detail 0, 포인터·키 사건 없음)은 한 걸음. 포인터 click(detail ≥ 1)은 pointerdown에서 이미 처리함.
+  function attachHold(btn, it, dir) {
+    let timer = 0, active = false, holdId = null, n = 0, key = null;
+    const step = () => { const ok = doStep(it, dir, { holdId, holdStep: n }); if (ok) n++; return ok; };
+    const tick = () => {
+      if (!active) return;
+      // 다른 경로로 화면이 다시 그려져 단추가 빠졌거나 꺼졌으면 멈춤(CP23-1)
+      if (!btn.isConnected || btn.disabled || !step()) { stop(); return; }
+      timer = setTimeout(tick, HOLD_INTERVAL_MS);
+    };
+    const stop = () => {
+      if (!active) return;
+      active = false;
+      clearTimeout(timer);
+      key = null;
+      btn.classList.remove("is-holding");
+      S.adj.stoppers.delete(stop);
+      S.adj.holds--;
+      S.adj.last = performance.now();
+      pumpAdjust();                                   // 큐가 비어 있으면 서버 값으로 맞춤
+    };
+    const start = () => {
+      // 단계 걸음은 앞 요청을 기다리지 않는다(화면 값에서 다음 값을 정해 큐 뒤에 붙임). [다 했어요] 처리 중이면 받지 않음
+      if (active || btn.disabled || S.busy || S.adj.closing || S.adj.unsynced) return false;
+      holdId = `${S.adj.client}-${++S.adj.presses}`;
+      n = 0;
+      active = true;
+      S.adj.holds++;
+      S.adj.stoppers.add(stop);
+      btn.classList.add("is-holding");
+      if (!step()) { stop(); return false; }
+      timer = setTimeout(tick, HOLD_DELAY_MS);
+      return true;
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      if (!start()) return;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) { /* 이미 잡힘 */ }
+    });
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+    // CP23-1: 누른 채 단추 밖으로 나가면 멈춤(포인터를 잡고 있어도 move는 이 단추로 옴). 다시 들어와도 이어 가지 않는다(새로 눌러야 함)
+    btn.addEventListener("pointermove", (e) => {
+      if (!active || key) return;
+      const r = btn.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) stop();
+    });
+    btn.addEventListener("lostpointercapture", stop);
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();                             // 단추의 기본 click(Enter는 keydown, Space는 keyup)을 막고 여기서만 처리
+      if (e.repeat || active) return;
+      if (start()) key = e.key;
+    });
+    btn.addEventListener("keyup", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (e.key === key) stop();
+    });
+    btn.addEventListener("blur", stop);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    btn.addEventListener("click", (e) => {
+      if (e.detail !== 0) return;                     // 포인터 click — pointerdown에서 처리함
+      if (active) return;
+      if (start()) stop();                            // 한 걸음만
+    });
+  }
+
+  // 단계 항목의 지금 자리(눈금·꺼짐·낭독기 값). 말한 값이 단계 사이면 그보다 작은 단계 수 + 0.5 자리.
+  function stepState(it, now) {
+    const vals = it.values;
+    const idx = vals.findIndex((x) => Math.abs(x - now) < 1e-9);
+    const below = vals.filter((x) => x < now - 1e-9).length;
+    return {
+      idx, below,
+      lower: [...vals].reverse().find((x) => x < now - 1e-9),
+      upper: vals.find((x) => x > now + 1e-9),
+      pos: idx >= 0 ? idx + 1 : below + 0.5,
+      text: idx >= 0 ? `${idx + 1} / ${vals.length}` : `– / ${vals.length}`,
+      cls: (k) => (idx >= 0 ? (k === idx ? "cur" : k < idx ? "on" : "") : (k < below ? "on" : "")),
+    };
   }
 
   // 조절 견본용 덮어쓰기(서버 GET …/adjust/samples/{item}, 기록하지 않음). 지금 상태별로 기억한다.
@@ -675,8 +1028,15 @@
       b.classList.remove("thumb-wait", "thumb-failed");
       b.classList.add("has-thumb");
     };
+    // G88: 조절하는 동안에는 견본을 다시 찍지 않는다(찍는 동안 화면이 멈춤). 멈춘 뒤 THUMB_IDLE_MS가 지나면 지금 상태로 한 번.
+    // 그사이 이 칸이 다시 그려졌거나 더 새 요청이 있으면 이번 것은 그만둔다. 그동안은 직전 견본이 그대로 보인다.
+    const gen = ++S.thumbGen;
+    if (item === "form") S.formThumbs = { item, opts, imgs };
+    await adjustIdle(THUMB_IDLE_MS);
+    if (gen !== S.thumbGen || !opts.isConnected) return;
     let samples;
     try { samples = await samplesFor(item); } catch (e) { giveUp(); return; }
+    if (gen !== S.thumbGen || !opts.isConnected || adjPending()) return;
     const mode = Preview.mode();
     try {
       if (mode === "webgl") {
@@ -700,7 +1060,7 @@
       t = setTimeout(async () => {
         let samples;
         try { samples = await samplesFor(item); } catch (e) { return; }
-        if (!b.isConnected || S.busy) return;
+        if (!b.isConnected || adjBusy()) return;
         b.classList.add("is-previewing");
         if (slot()) slot().classList.add("is-previewing");
         WebGL.preview(samples[k].overrides);
@@ -711,7 +1071,7 @@
       if (!b.classList.contains("is-previewing")) return;
       b.classList.remove("is-previewing");
       if (slot()) slot().classList.remove("is-previewing");
-      if (!S.busy) WebGL.preview(null);
+      if (!adjBusy()) WebGL.preview(null);
     };
     b.addEventListener("mouseenter", startP);
     b.addEventListener("focus", startP);
@@ -805,7 +1165,7 @@
       if (satKey !== undefined) b.saturationStep = satKey;
       return b;
     };
-    const busy = () => S.busy || slider.getAttribute("aria-disabled") === "true";
+    const busy = () => adjBusy() || slider.getAttribute("aria-disabled") === "true";
     // 포인터: 고리 띠 위에서 누르면 시작, 끄는 동안 가장 가까운 자리로 손잡이만, 놓을 때 한 번 보냄
     const nearest = (e) => {
       const r = slider.getBoundingClientRect();
@@ -887,10 +1247,33 @@
   }
 
   function drawAdjusting(v) {
+    const panel = adjustPanel(v);
+    snapBase();
+    // G73: 만들지 못함·실패·시간 초과 뒤 none 경로로 왔으면 짧은 안내 한 줄(사유는 연구자 보기). 참여자가 기다리지 않고 넘어갔으면 없음
+    // G83-a: 그림 고르기 화면에서 [그 말이 아니에요]를 눌러 왔을 때도 같은 줄(selection_protocol 0.12부터 그 단추 주석이 정한 대로)
+    const an = v.afterNone;
+    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true)
+      ? [el("p", { class: "msg bot none-gen-note" }, phrase("none_gen_unavailable")),
+         el("p", { class: "warning researcher-only" },
+            `생성 ${an.status}: ${an.basisRejected === true ? "basis_rejected" : (an.blockReason || an.error || "")}`)] : [];
+    return [intro(phrase("figure_intro")), ...genNote, el("p", { class: "msg bot" }, phrase("adjust_intro")),
+            el("div", { class: "adjust" },
+              el("div", { class: "adjust-preview" }, Preview.node("current", v.current && v.current.summary, v.current && v.current.overrides,
+                                                                       v.currentAsset || null)),
+              panel),
+            el("div", { class: "buttons stage-actions" },
+              el("button", { type: "button", class: "primary", "data-fkey": "finish",
+                             onclick: (e) => finishAdjust(e.currentTarget) },
+                phrase("adjust_finish_button")))];
+  }
+
+  // 조절 칸(항목 줄들). 미리보기 자리와 따로 만들어, 색·형태·움직임을 바꾼 뒤에는 이것만 다시 그린다(G88).
+  function adjustPanel(v) {
     const cur = (v.current && v.current.items) || {};
     const off = v.unavailableItems || {};
     const panel = el("div", { class: "adjust-panel" });
-    const send = (item, value, btn) => call("POST", `/api/sessions/${S.sid}/adjust`, { item, value }, btn);
+    const send = (item, value, btn) => sendOther(item, value, btn);
+    S.formThumbs = null;
     for (const it of S.cfg.adjustItems) {
       const lid = `adj-label-${it.id}`;
       const row = el("div", { class: `adjust-row${off[it.id] ? " off" : ""}`, "data-item": it.id },
@@ -919,22 +1302,19 @@
         row.append(off[it.id] ? opts : roving(opts));
       } else {
         // 단계: "n / N" 글 대신 칸 눈금 막대(지금 자리까지 채움, 지금 칸은 진하게) + −/+. 끝에서는 그쪽 단추를 끔.
+        // G88: 누르는 순간 바뀌고 누르고 있으면 이어서 바뀐다(attachHold). 값을 바꾸면 이 줄은 다시 만들지 않고 patchStepRow로 고친다.
         const vals = it.values;
-        const idx = vals.findIndex((x) => Math.abs(x - now) < 1e-9);
-        const below = vals.filter((x) => x < now - 1e-9).length;   // 말한 값이 단계 사이일 때: 그보다 작은 단계 수
-        const lower = [...vals].reverse().find((x) => x < now - 1e-9);
-        const upper = vals.find((x) => x > now + 1e-9);
-        const minus = el("button", { type: "button", class: "step-btn", "aria-label": `${it.label} −`, "data-fkey": `step:${it.id}:-`,
-                                     onclick: (e) => send(it.id, lower, e.currentTarget) }, "−");
-        const plus = el("button", { type: "button", class: "step-btn", "aria-label": `${it.label} +`, "data-fkey": `step:${it.id}:+`,
-                                    onclick: (e) => send(it.id, upper, e.currentTarget) }, "+");
-        minus.disabled = lower === undefined;
-        plus.disabled = upper === undefined;
+        const st = stepState(it, now);
+        const minus = el("button", { type: "button", class: "step-btn", "aria-label": `${it.label} −`, "data-fkey": `step:${it.id}:-` }, "−");
+        const plus = el("button", { type: "button", class: "step-btn", "aria-label": `${it.label} +`, "data-fkey": `step:${it.id}:+` }, "+");
+        attachHold(minus, it, -1);
+        attachHold(plus, it, +1);
+        minus.disabled = st.lower === undefined;
+        plus.disabled = st.upper === undefined;
         btns.push(minus, plus);
-        const pos = idx >= 0 ? idx + 1 : below + 0.5;
         const meter = el("div", { class: "meter", role: "meter", "aria-labelledby": lid, "aria-valuemin": "1", "aria-valuemax": String(vals.length),
-                                  "aria-valuenow": String(pos), "aria-valuetext": idx >= 0 ? `${idx + 1} / ${vals.length}` : `– / ${vals.length}` },
-          ...vals.map((_, k) => el("i", { class: idx >= 0 ? (k === idx ? "cur" : k < idx ? "on" : "") : (k < below ? "on" : "") })));
+                                  "aria-valuenow": String(st.pos), "aria-valuetext": st.text },
+          ...vals.map((_, k) => el("i", { class: st.cls(k) })));
         row.append(el("div", { class: "stepper" }, minus, meter, plus));
       }
       if (off[it.id]) {
@@ -947,22 +1327,23 @@
       if (lf) row.append(el("small", { class: "llm-fill-note", "data-llm-fill": it.id }, lf.text));
       panel.append(row);
     }
-    // G73: 만들지 못함·실패·시간 초과 뒤 none 경로로 왔으면 짧은 안내 한 줄(사유는 연구자 보기). 참여자가 기다리지 않고 넘어갔으면 없음
-    // G83-a: 그림 고르기 화면에서 [그 말이 아니에요]를 눌러 왔을 때도 같은 줄(selection_protocol 0.12부터 그 단추 주석이 정한 대로)
-    const an = v.afterNone;
-    const genNote = an && v.selection && v.selection.none && (["blocked", "failed", "timeout"].includes(an.status) || an.basisRejected === true)
-      ? [el("p", { class: "msg bot none-gen-note" }, phrase("none_gen_unavailable")),
-         el("p", { class: "warning researcher-only" },
-            `생성 ${an.status}: ${an.basisRejected === true ? "basis_rejected" : (an.blockReason || an.error || "")}`)] : [];
-    return [intro(phrase("figure_intro")), ...genNote, el("p", { class: "msg bot" }, phrase("adjust_intro")),
-            el("div", { class: "adjust" },
-              el("div", { class: "adjust-preview" }, Preview.node("current", v.current && v.current.summary, v.current && v.current.overrides,
-                                                                       v.currentAsset || null)),
-              panel),
-            el("div", { class: "buttons stage-actions" },
-              el("button", { type: "button", class: "primary", "data-fkey": "finish",
-                             onclick: (e) => call("POST", `/api/sessions/${S.sid}/adjust/finish`, undefined, e.currentTarget) },
-                phrase("adjust_finish_button")))];
+    return panel;
+  }
+
+  // [다 했어요]: 누르고 있던 것을 멈추고 보낼 조절 기록이 모두 서버에 닿은 뒤에 끝낸다(최종 값 = 서버 값, G88)
+  async function finishAdjust(btn) {
+    if (S.busy || S.adj.closing || S.adj.unsynced) return;
+    S.adj.closing = true;
+    btn.classList.add("is-pending");
+    btn.setAttribute("aria-disabled", "true");
+    try {
+      stopAllHolds();
+      await adjustDrained();
+    } finally { S.adj.closing = false; }
+    btn.classList.remove("is-pending");
+    btn.removeAttribute("aria-disabled");
+    if (S.adj.unsynced) return;                       // CP23-3: 서버 상태를 맞추지 못했으면 끝내지 않음(다시 읽기가 성공한 뒤 다시 누름)
+    call("POST", `/api/sessions/${S.sid}/adjust/finish`, { ...INPUT_MODE }, btn);
   }
 
   // 사전 측정: 문항을 모두 한 화면에(하나씩 넘기지 않음, G44). 척도 점마다 칸 전체가 눌리는 큰 자리(높이 44px 이상),
